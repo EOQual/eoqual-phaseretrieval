@@ -450,15 +450,15 @@ def core_ellipticity(psf: NDArray[np.float64], radius: float = 5.0) -> float:
     y0 = y[inside] - cy
     w = psf[inside]
 
-    Ixx = np.sum(w * x0 ** 2)
-    Iyy = np.sum(w * y0 ** 2)
-    Ixy = np.sum(w * x0 * y0)
+    I_xx = np.sum(w * x0 ** 2)
+    I_yy = np.sum(w * y0 ** 2)
+    I_xy = np.sum(w * x0 * y0)
 
-    denom = Ixx + Iyy
+    denom = I_xx + I_yy
     if denom == 0:
         return 0.0
 
-    return float(np.sqrt((Ixx - Iyy) ** 2 + 4.0 * Ixy ** 2) / denom)
+    return float(np.sqrt((I_xx - I_yy) ** 2 + 4.0 * I_xy ** 2) / denom)
 
 
 @dataclass(slots=True)
