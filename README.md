@@ -4,6 +4,8 @@
 
 # eoqual-phaseretrieval
 
+📖 **Documentation en ligne : <https://eoqual.github.io/eoqual-phaseretrieval/>** — documents techniques, notes de version et référence de l'API.
+
 PSF → WFE → coefficients de Zernike : récupération de phase et diversité de
 phase, pour l'observation de la Terre — voir
 **[référence technique](docs/technique/index.md)** pour le détail
