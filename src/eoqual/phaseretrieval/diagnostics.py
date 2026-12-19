@@ -16,9 +16,9 @@ antérieur de l'auteur, adaptés au style et aux conventions de ce projet
 (NumPy docstrings, typing, réutilisation de ``optics.py``).
 
 ``airy_psf``, ``strehl_ratio``, ``radial_profile`` et ``encircled_energy``
-délèguent à ``eoqual.core.psf`` (partagé avec eoqual-measure) ;
+délèguent à ``eoqual.core.optics.psf`` (partagé avec eoqual-measure) ;
 ``strehl_ratio`` garde ici son avertissement via loguru. ``fwhm`` délègue
-à ``eoqual.core.edge.fwhm`` — conçue pour une LSF, mais purement
+à ``eoqual.core.estimation.edge.fwhm`` — conçue pour une LSF, mais purement
 générique (une coupe 1D avec un seul pic) : s'applique directement à une
 coupe de PSF (voir :func:`mtf_cuts`, le même principe sur une FTM).
 """
@@ -33,8 +33,8 @@ import numpy as np
 from loguru import logger
 from numpy.typing import NDArray
 
-from eoqual.core import edge as core_edge
-from eoqual.core import psf as core_psf
+from eoqual.core.estimation import edge as core_edge
+from eoqual.core.optics import psf as core_psf
 
 
 def airy_psf(
@@ -194,7 +194,7 @@ def encircled_energy(
     """
     Énergie encerclée EE(r) : fraction de l'énergie totale contenue dans
     le disque de rayon ``r`` centré sur la PSF — délègue à
-    ``eoqual.core.psf.encircled_energy``.
+    ``eoqual.core.optics.psf.encircled_energy``.
 
     Parameters
     ----------
@@ -217,7 +217,7 @@ def encircled_energy(
 def fwhm(x: NDArray[np.float64], cut: NDArray[np.float64]) -> float:
     """
     Largeur à mi-hauteur d'une coupe 1D de la PSF — délègue à
-    ``eoqual.core.edge.fwhm`` (conçue pour une LSF, mais purement
+    ``eoqual.core.estimation.edge.fwhm`` (conçue pour une LSF, mais purement
     générique : n'importe quelle coupe 1D avec un seul pic).
 
     Parameters

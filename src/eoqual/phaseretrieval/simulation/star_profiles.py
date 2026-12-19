@@ -24,7 +24,7 @@ from typing import Dict, Literal, Tuple
 import numpy as np
 from numpy.typing import NDArray
 
-from eoqual.core.psf import integrated_profile
+from eoqual.core.optics.psf import integrated_profile
 
 ProfileType = Literal["gaussian", "moffat", "airy"]
 
@@ -82,7 +82,7 @@ def integrated_star_profile(
       d'Airy — voir :func:`airy_radius_from_wavelength` pour le relier à
       $\\lambda$, $D$ et la focale), ``amplitude=1.0``.
 
-    Le calcul est délégué à :func:`eoqual.core.psf.integrated_profile`,
+    Le calcul est délégué à :func:`eoqual.core.optics.psf.integrated_profile`,
     même convention de pixel pour les trois profils.
     """
     return integrated_profile(shape, center, profile, params, oversample=oversample).astype(

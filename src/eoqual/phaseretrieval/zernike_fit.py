@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 
 import numpy as np
-from eoqual.core.pupil import noll_indices
+from eoqual.core.optics.pupil import noll_indices
 from numpy.typing import NDArray
 
 from .zernike_basis_orthogonal import resolve_zernike_basis

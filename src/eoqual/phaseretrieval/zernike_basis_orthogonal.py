@@ -3,7 +3,7 @@
 """
 Base de Zernike ré-orthogonalisée par Gram-Schmidt, pour pupilles réelles.
 
-Les polynômes de Zernike (base ``eoqual.core.pupil.zernike_basis`` utilisée
+Les polynômes de Zernike (base ``eoqual.core.optics.pupil.zernike_basis`` utilisée
 par :mod:`optics`) ne sont orthogonaux que sur une pupille circulaire **pleine,
 non obstruée**. Pour une pupille réelle (obstruction centrale, bras
 d'araignée — le cas typique en télédétection, voir

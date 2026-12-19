@@ -10,7 +10,7 @@ non standard sur lesquelles la base de Zernike doit être ré-orthogonalisée,
 plutôt que de les construire à la main à chaque fois.
 
 La grille polaire (:func:`polar_grid`) et la pupille annulaire viennent
-d'``eoqual.core.pupil`` (partagées avec eoqual-deconvolution) ;
+d'``eoqual.core.optics.pupil`` (partagées avec eoqual-deconvolution) ;
 ``polar_grid`` reste importable d'ici.
 """
 
@@ -19,8 +19,8 @@ from __future__ import annotations
 from typing import Optional, Tuple
 
 import numpy as np
-from eoqual.core.psf import supersampled_coverage
-from eoqual.core.pupil import annular_pupil, polar_grid
+from eoqual.core.optics.psf import supersampled_coverage
+from eoqual.core.optics.pupil import annular_pupil, polar_grid
 from numpy.typing import NDArray
 
 
@@ -154,7 +154,7 @@ class PupilGenerator:
             = 1 % du rayon).
         supersample : int, default 8
             Facteur de sous-échantillonnage pour adoucir le bord de
-            chaque bras (:func:`eoqual.core.psf.supersampled_coverage`) —
+            chaque bras (:func:`eoqual.core.optics.psf.supersampled_coverage`) —
             voir "Ce qui ne va pas sans ça" ci-dessous. ``1`` retrouve un
             seuillage binaire pur (comportement historique).
 

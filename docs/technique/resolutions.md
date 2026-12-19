@@ -198,7 +198,7 @@ séparés) reste, lui, à construire manuellement (voir
 
 **Pourquoi.** `optics.build_zernike_basis`/`zernike_basis_orthogonal.resolve_zernike_basis`
 évaluent par défaut chaque mode en supposant que l'ouverture remplit tout
-le cadre `npix` (convention par défaut de `eoqual.core.pupil.zernike_basis`,
+le cadre `npix` (convention par défaut de `eoqual.core.optics.pupil.zernike_basis`,
 reprise de `poppy.zernike.zernike_basis`
 sans `rho`/`theta` personnalisé). Or le principe même de §12.1
 (`oversampling` > 1) est de zero-padder l'ouverture *dans* un cadre plus
@@ -223,7 +223,7 @@ l'ouverture dans le cadre `npix x npix`), partagé de bout en bout via
 par `PupilGenerator(npix, aperture_px=...)` (délimiter le masque) et par
 `optics.build_zernike_basis(npix, nterms, aperture_px=...)` (évaluer la
 base à la même échelle, via le `rho`/`theta` personnalisé que
-`eoqual.core.pupil.zernike_basis` accepte nativement). Propagé à travers
+`eoqual.core.optics.pupil.zernike_basis` accepte nativement). Propagé à travers
 `zernike_basis_orthogonal.ZernikeGramSchmidt`/`resolve_zernike_basis`,
 `zernike_fit.ZernikeConfig`/`fit_zernike`/`project_orthogonal_to_standard`,
 `backends.optimization.OpticalConfig`,

@@ -2,6 +2,10 @@
 
 ## Non publié
 
+- eoqual-core épinglé sur v0.6.0 (modules rangés en sous-paquets) :
+  imports `eoqual.core.optics.pupil`, `eoqual.core.optics.psf` et
+  `eoqual.core.estimation.edge`, dans le code, les tests, les exemples
+  et la documentation. Aucun changement de comportement.
 - Correction : `simulation.star_profiles.integrated_star_profile` plaçait
   les profils de Moffat et d'Airy un demi-pixel trop bas et trop à gauche
   (le pixel `i` y couvrait `[i, i + 1]`, alors que le profil gaussien et

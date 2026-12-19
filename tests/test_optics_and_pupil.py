@@ -154,7 +154,7 @@ def test_pupil_with_spiders_supersampling_stabilises_psf_under_subpixel_shift():
     jusqu'à ~2 % d'écart mesuré. Le suréchantillonnage par défaut doit
     réduire nettement cet artefact.
     """
-    from eoqual.core.psf import supersampled_coverage
+    from eoqual.core.optics.psf import supersampled_coverage
 
     npix, aperture_px, obscuration, n_spiders, width = 256, 128, 0.2, 4, 0.01
     half_aperture = aperture_px // 2

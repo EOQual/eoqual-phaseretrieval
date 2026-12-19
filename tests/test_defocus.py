@@ -4,7 +4,7 @@ import math
 import numpy as np
 import pytest
 
-from eoqual.core.pupil import annular_pupil, polar_grid, zernike_basis
+from eoqual.core.optics.pupil import annular_pupil, polar_grid, zernike_basis
 from eoqual.phaseretrieval.backends.phase_diversity import PhaseDiversityConfig, diversity_phase
 from eoqual.phaseretrieval.defocus import (
     DEFAULT_DEFOCUS,

@@ -134,8 +134,8 @@ cas `fc = 0,5`, confondu avec `fe/2` — et « lire une PSF et la décomposer »
 **Métriques PSF complémentaires** (Strehl, FWHM, énergie encerclée),
 toutes deux simulée/vérité et récupérée/restituée, pour comparaison
 directe — `diagnostics.encircled_energy` (délègue à
-`eoqual.core.psf.encircled_energy`) et `diagnostics.fwhm` (délègue à
-`eoqual.core.edge.fwhm`, conçue pour une LSF mais purement générique :
+`eoqual.core.optics.psf.encircled_energy`) et `diagnostics.fwhm` (délègue à
+`eoqual.core.estimation.edge.fwhm`, conçue pour une LSF mais purement générique :
 s'applique directement à une coupe de PSF, comme `mtf_cuts` pour la FTM).
 `strehl_ratio` existait déjà (§9.1) ; seule différence ici, calculé à la
 fois sur la PSF simulée et sur la PSF récupérée, contre la même référence

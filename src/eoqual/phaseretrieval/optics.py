@@ -6,7 +6,7 @@ Modèle optique direct : base de Zernike, synthèse de phase et PSF.
 Fonctions purement numériques, partagées par les méthodes de récupération
 de phase basées sur une optimisation (``backends.optimization``,
 ``backends.phase_diversity``). La base de Zernike, la synthèse de phase et
-la PSF de Fraunhofer sont des briques d'``eoqual.core.pupil`` (partagées
+la PSF de Fraunhofer sont des briques d'``eoqual.core.optics.pupil`` (partagées
 avec eoqual-deconvolution) ; ce module les expose sous leurs noms
 historiques.
 """
@@ -16,7 +16,7 @@ from __future__ import annotations
 from typing import Optional
 
 import numpy as np
-from eoqual.core.pupil import phase_from_coefficients, polar_grid, psf_from_phase, zernike_basis
+from eoqual.core.optics.pupil import phase_from_coefficients, polar_grid, psf_from_phase, zernike_basis
 from numpy.typing import NDArray
 
 __all__ = ["build_zernike_basis", "phase_from_coefficients", "wfe_map_to_phase", "psf_from_phase"]

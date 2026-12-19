@@ -4,7 +4,7 @@ Les références numérotées [n] renvoient à la [bibliographie](bibliographie.
 
 ## 10. Pupilles réelles : au-delà du disque plein
 
-La base de Zernike (`eoqual.core.pupil.zernike_basis`, utilisée par
+La base de Zernike (`eoqual.core.optics.pupil.zernike_basis`, utilisée par
 `optics.build_zernike_basis`) n'est **orthogonale que sur une pupille
 circulaire pleine, non obstruée**. Toutes nos validations ([§6.4](implementation.md#64-validation), [§8](observation-terre.md#8-cas-dusage--observation-de-la-terre)) ont
 utilisé un masque simulé de ce type. Un télescope réel — en particulier en
@@ -153,7 +153,7 @@ valeur absolue, sa largeur étant définie comme une fraction du rayon qui
 croît proportionnellement). `PupilGenerator.with_spiders(...,
 supersample=8)` (valeur par défaut) calcule donc la bande de chaque bras
 sur une grille interne 8× plus fine avant de moyenner
-(`eoqual.core.psf.supersampled_coverage`), ce qui
+(`eoqual.core.optics.psf.supersampled_coverage`), ce qui
 réduit l'artefact d'un facteur ~10 sur le cas ci-dessus. Le contour
 principal et l'obstruction centrale, évalués séparément
 (`PupilGenerator.annular`), restent inchangés — binaires, comme justifié
