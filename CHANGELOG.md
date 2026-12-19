@@ -2,6 +2,18 @@
 
 ## Non publié
 
+- eoqual-core épinglé sur v0.8.0.
+- `PupilGenerator` délègue la génération de tous ses masques à
+  `eoqual.core.optics.pupil.pupil_mask` (générateur unique d'EOQual).
+  `simple_disk`, `annular` et les bras binaires (`supersample=1`)
+  inchangés au bit près. Correction de `with_spiders` : chaque bras était
+  une ligne entière passant par le centre — 3 bras demandés en donnaient
+  6, et les bras d'un nombre pair étaient comptés deux fois au bord (pour
+  4 bras de 0,02 D sur une ouverture de 128 px, 510 px² retirés au lieu
+  de 459 attendus, 444 désormais). Les bras sont maintenant des
+  demi-droites issues du centre ; nouveau paramètre `angle` (premier
+  bras). Docstring corrigée : `width` est la largeur totale en fraction
+  du **diamètre** (et non du rayon), sens inchangé.
 - Documentation : le module est présenté comme indépendant de l'origine
   de la PSF (source ponctuelle, PSF estimée sur des scènes étendues,
   simulation), avec les conditions d'usage d'une PSF donnée sur la grille

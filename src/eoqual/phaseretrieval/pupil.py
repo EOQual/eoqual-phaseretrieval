@@ -9,8 +9,10 @@ de ``docs/technique/pupilles.md``) : ce module génère les pupilles
 non standard sur lesquelles la base de Zernike doit être ré-orthogonalisée,
 plutôt que de les construire à la main à chaque fois.
 
-La grille polaire (:func:`polar_grid`) et la pupille annulaire viennent
-d'``eoqual.core.optics.pupil`` (partagées avec eoqual-deconvolution) ;
+La grille polaire (:func:`polar_grid`) et la génération des masques
+(:func:`eoqual.core.optics.pupil.pupil_mask`) viennent
+d'``eoqual.core.optics.pupil``, générateur unique de pupille d'EOQual
+(partagé avec eoqual-deconvolution et eoqual-measure) ;
 ``polar_grid`` reste importable d'ici.
 """
 
@@ -19,8 +21,7 @@ from __future__ import annotations
 from typing import Optional, Tuple
 
 import numpy as np
-from eoqual.core.optics.psf import supersampled_coverage
-from eoqual.core.optics.pupil import annular_pupil, polar_grid
+from eoqual.core.optics.pupil import polar_grid, pupil_mask
 from numpy.typing import NDArray
 
 
@@ -104,6 +105,11 @@ class PupilGenerator:
         self.aperture_px = npix if aperture_px is None else aperture_px
         self.rho, self.theta = polar_grid(npix, aperture_px)
 
+    def _mask(self, obscuration: float = 0.0, **spiders) -> NDArray[np.float64]:
+        """Masque par :func:`eoqual.core.optics.pupil.pupil_mask`, conventions de :func:`polar_grid`."""
+        return pupil_mask((self.npix, self.npix), float(self.aperture_px // 2), obscuration=obscuration,
+                          supersample=1, **spiders)
+
     def simple_disk(self) -> NDArray[np.float64]:
         """
         Pupille circulaire pleine, non obstruée.
@@ -113,7 +119,7 @@ class PupilGenerator:
         NDArray
             Masque binaire (1 dans la pupille, 0 ailleurs).
         """
-        return annular_pupil(self.rho)
+        return self._mask()
 
     def annular(self, obscuration: float) -> NDArray[np.float64]:
         """
@@ -130,7 +136,7 @@ class PupilGenerator:
         NDArray
             Masque binaire.
         """
-        return annular_pupil(self.rho, obscuration)
+        return self._mask(obscuration)
 
     def with_spiders(
         self,
@@ -138,6 +144,7 @@ class PupilGenerator:
         n_spiders: int,
         width: float,
         *,
+        angle: float = 0.0,
         supersample: int = 8,
     ) -> NDArray[np.float64]:
         """
@@ -148,15 +155,20 @@ class PupilGenerator:
         obscuration : float
             Ratio d'obstruction centrale (voir :meth:`annular`).
         n_spiders : int
-            Nombre de bras, également répartis en angle (typiquement 3 ou 4).
+            Nombre de bras, également répartis en angle (typiquement 3 ou
+            4). Chaque bras est une demi-droite issue du centre (support du
+            miroir secondaire) : un nombre impair de bras rend la pupille
+            non centrosymétrique.
         width : float
-            Largeur d'un bras, en fraction du rayon de la pupille (ex. 0.01
-            = 1 % du rayon).
+            Largeur **totale** d'un bras, en fraction du **diamètre** de la
+            pupille (ex. 0.01 = 1 % du diamètre).
+        angle : float, default 0
+            Angle du premier bras [rad], depuis l'axe des colonnes vers
+            l'axe des lignes (convention de ``theta``).
         supersample : int, default 8
             Facteur de sous-échantillonnage pour adoucir le bord de
-            chaque bras (:func:`eoqual.core.optics.psf.supersampled_coverage`) —
-            voir "Ce qui ne va pas sans ça" ci-dessous. ``1`` retrouve un
-            seuillage binaire pur (comportement historique).
+            chaque bras — voir "Ce qui ne va pas sans ça" ci-dessous.
+            ``1`` donne un seuillage binaire pur.
 
         Returns
         -------
@@ -164,7 +176,9 @@ class PupilGenerator:
             Masque gradué dans ``[0, 1]`` au bord des bras (binaire
             ailleurs — le contour principal et l'obstruction centrale, eux,
             restent un seuillage binaire pur : voir §10.3 de
-            ``docs/technique/pupilles.md``). C'est le cas d'usage typique du
+            ``docs/technique/pupilles.md``), calculé par
+            :func:`eoqual.core.optics.pupil.pupil_mask`
+            (``spider_supersample``). C'est le cas d'usage typique du
             §10 : la base de Zernike standard n'est plus orthogonale sur
             cette pupille (les bras brisent la symétrie azimutale) —
             utiliser :class:`zernike_basis_orthogonal.ZernikeGramSchmidt`
@@ -179,27 +193,5 @@ class PupilGenerator:
             qu'en déplaçant le masque d'une fraction de pixel — réduit à
             0,2 %/0,2 % avec le suréchantillonnage par défaut (voir §10.3).
         """
-        pupil = self.annular(obscuration)
-        # Même convention de centrage que polar_grid (npix // 2, pas
-        # (npix - 1) / 2) : supersampled_coverage ne suppose rien à ce
-        # sujet, c'est à l'appelant de rester cohérent.
-        center = (self.npix // 2, self.npix // 2)
-        half_aperture = self.aperture_px // 2  # convention de polar_grid
-
-        for i in range(n_spiders):
-            angle = i * (2 * np.pi / n_spiders)
-
-            def blocked(y, x, angle=angle):
-                # Même formule que la version historique (binaire),
-                # évaluée ici sur la grille fine plutôt que sur self.rho/
-                # self.theta — voir la note sur half_aperture ci-dessus
-                # pour pourquoi ce n'est pas simplement sqrt(x^2+y^2).
-                rho = np.sqrt(x**2 + y**2) / half_aperture
-                theta = np.arctan2(y, x)
-                dist_to_line = np.abs(np.sin(theta - angle) * rho * self.aperture_px / 2)
-                return dist_to_line < (width * self.aperture_px / 2)
-
-            coverage = supersampled_coverage(blocked, (self.npix, self.npix), center, supersample)
-            pupil *= 1.0 - coverage
-
-        return pupil
+        return self._mask(obscuration, spiders=n_spiders, spider_width=width, spider_angle=angle,
+                          spider_supersample=supersample)

@@ -233,3 +233,25 @@ def test_build_zernike_basis_aperture_px_none_matches_historical_default():
     basis_default = build_zernike_basis(npix=npix, nterms=6)
     basis_explicit_full = build_zernike_basis(npix=npix, nterms=6, aperture_px=npix)
     assert np.array_equal(basis_default, basis_explicit_full)
+
+
+@pytest.mark.parametrize("n_spiders", [3, 4])
+def test_pupil_with_spiders_delegue_a_core_bras_en_demi_droites(n_spiders):
+    """Le masque vient d'eoqual.core.optics.pupil.pupil_mask (générateur
+    unique) : n bras en demi-droites issues du centre (3 bras demandés en
+    donnent 3, pas 6), largeur totale en fraction du diamètre."""
+    from eoqual.core.optics.pupil import pupil_mask
+
+    npix, aperture_px, width = 256, 128, 0.03
+    gen = PupilGenerator(npix, aperture_px=aperture_px)
+    m = gen.with_spiders(obscuration=0.3, n_spiders=n_spiders, width=width)
+    np.testing.assert_array_equal(
+        m, pupil_mask((npix, npix), aperture_px // 2, obscuration=0.3, spiders=n_spiders, spider_width=width,
+                      supersample=1, spider_supersample=8))
+    th = np.linspace(0, 2 * np.pi, 7200, endpoint=False)
+    r = 0.7 * aperture_px / 2
+    blocked = m[np.round(npix // 2 + r * np.sin(th)).astype(int), np.round(npix // 2 + r * np.cos(th)).astype(int)] < 0.5
+    assert int(np.sum(blocked & ~np.roll(blocked, 1))) == n_spiders
+    # surface retirée : n rectangles width·D × R(1 − ε), à 5 % (contour binaire)
+    removed = gen.annular(0.3).sum() - m.sum()
+    assert removed == pytest.approx(n_spiders * width * aperture_px * (aperture_px / 2) * 0.7, rel=0.05)

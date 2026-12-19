@@ -156,19 +156,26 @@ géométrie physique, seul l'alignement change) :
 | (0,1 ; 0,4) px | 1,2 % | -0,78 % | 0,13 % |
 
 Augmenter `aperture_px` ne corrige pas cet artefact (le bras reste fin en
-valeur absolue, sa largeur étant définie comme une fraction du rayon qui
-croît proportionnellement). `PupilGenerator.with_spiders(...,
-supersample=8)` (valeur par défaut) calcule donc la bande de chaque bras
-sur une grille interne 8× plus fine avant de moyenner
-(`eoqual.core.optics.psf.supersampled_coverage`), ce qui
-réduit l'artefact d'un facteur ~10 sur le cas ci-dessus. Le contour
-principal et l'obstruction centrale, évalués séparément
-(`PupilGenerator.annular`), restent inchangés — binaires, comme justifié
-ci-dessus. `supersample=1` donne un seuillage binaire pur. Tests :
-`tests/test_optics_and_pupil.py`,
-`test_pupil_with_spiders_supersampling_stabilises_psf_under_subpixel_shift`
-et les deux tests voisins ; eoqual-deconvolution (`psf._supersampled`)
-emploie le même utilitaire d'eoqual-core.
+valeur absolue, sa largeur étant définie comme une fraction du diamètre
+qui croît proportionnellement). `PupilGenerator.with_spiders(...,
+supersample=8)` (valeur par défaut) calcule donc la couverture des bras
+sur une grille interne 8× plus fine avant de moyenner, ce qui réduit
+l'artefact d'un facteur ~10 sur le cas ci-dessus. Le contour principal
+et l'obstruction centrale restent binaires, comme justifié ci-dessus ;
+la transmission vaut contour × (1 − couverture des bras).
+`supersample=1` donne un seuillage binaire pur.
+
+Tous les masques de `PupilGenerator` sont produits par
+`eoqual.core.optics.pupil.pupil_mask`, générateur unique de pupille
+d'EOQual, partagé avec eoqual-deconvolution et eoqual-measure
+(`supersample=1` pour le contour, `spider_supersample` pour les bras).
+Géométrie des bras : `n_spiders` **demi-droites** issues du centre,
+régulièrement réparties à partir de `angle`, de largeur totale `width`
+en fraction du diamètre ; un nombre impair de bras rend la pupille non
+centrosymétrique. Tests : `tests/test_optics_and_pupil.py`,
+`test_pupil_with_spiders_supersampling_stabilises_psf_under_subpixel_shift`,
+`test_pupil_with_spiders_delegue_a_core_bras_en_demi_droites` (nombre de
+bras, surface retirée à 5 % près) et les tests voisins.
 
 **Fenêtres d'apodisation (cosinus, Hann, Tukey, sigmoïde, distance
 transform) : hors sujet, volontairement exclues.** Elles répondent à un
