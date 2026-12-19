@@ -1,6 +1,6 @@
 # Change Log
 
-## Non publié
+## 0.5.0 (2026-12-19)
 
 - eoqual-core épinglé sur v0.6.0 (modules rangés en sous-paquets) :
   imports `eoqual.core.optics.pupil`, `eoqual.core.optics.psf` et
@@ -13,7 +13,7 @@
   centrée sur un pixel se répartissait sur deux pixels (pic à environ
   65 % de sa valeur). Le centre `(y0, x0)` désigne désormais le milieu du
   pixel pour les trois profils ; le calcul est délégué à
-  `eoqual.core.psf.integrated_profile`. Concerne aussi
+  `eoqual.core.optics.psf.integrated_profile`. Concerne aussi
   `simulate_bayer_star`. Test `test_star_profiles.py`.
 - Diversité de phase : la défocalisation de diversité se donne au choix en
   coefficient de Zernike $a_4$ [m RMS] (`defocus`, inchangé), en ondes
