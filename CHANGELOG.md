@@ -1,6 +1,6 @@
 # Change Log
 
-## Non publié
+## 0.6.0 (2026-12-19)
 
 - eoqual-core épinglé sur v0.7.0. Les formules partagées viennent
   désormais de core :
