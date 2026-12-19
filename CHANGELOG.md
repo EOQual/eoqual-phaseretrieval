@@ -2,6 +2,17 @@
 
 ## Non publié
 
+- Diversité de phase : la défocalisation de diversité se donne au choix en
+  coefficient de Zernike $a_4$ [m RMS] (`defocus`, inchangé), en ondes
+  crête à creux (`defocus_pv_waves`, la grandeur usuelle de la
+  littérature) ou en déplacement axial du détecteur (`focal_shift` avec
+  `f_number`, par défaut `focal_length / pupil_diameter` dans
+  `psf_to_wfe`) ; mêmes options en ligne de commande. Nouveau module
+  `defocus` (conversions et règle « une seule valeur, ou plusieurs
+  concordantes »). Documentation corrigée : `defocus` était décrit comme
+  une « défocalisation [m] », alors qu'il s'agit de $a_4$, pas d'un
+  déplacement du plan focal (calcul inchangé). Référence technique
+  §6.3.1 ; tests `test_defocus.py`.
 - Référence technique découpée en documents spécialisés dans
   `docs/technique/` (principes, implémentation, guide, observation de la
   Terre, qualité optique, pupilles réelles, résolutions multiples, modèle

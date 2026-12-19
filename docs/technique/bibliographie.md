@@ -65,6 +65,14 @@
     WFPC2: I. Deriving an Accurate Point-Spread Function," *Publications
     of the Astronomical Society of the Pacific*, 112, 1360–1382 (2000).
     (§5.0, méthode ePSF)
+23. F. J. Bailén, D. Orozco Suárez, J. Blanco Rodríguez, and J. C. del
+    Toro Iniesta, "Optimal Defocus for Phase Diversity Wave Front
+    Retrieval," *The Astrophysical Journal Supplement Series*, 263(1), 8
+    (2022). doi:10.3847/1538-4365/ac966c. (§6.3.1, choix de la diversité
+    en ondes crête à creux)
+24. Space Telescope Science Institute, "NIRCam Weak Lenses," *JWST User
+    Documentation* (consulté le 2026-12-19). (§6.3.1, diversités de ±4,
+    ±8 et +12 ondes crête à creux à 2,12 µm)
 
 > Note de vérification : les références [13]–[17], [21]–[22] ont été
 > identifiées par recherche bibliographique ciblée (titres, auteurs,

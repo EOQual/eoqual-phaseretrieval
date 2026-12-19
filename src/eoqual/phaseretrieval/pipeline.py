@@ -46,10 +46,24 @@ from .zernike_basis_orthogonal import resolve_zernike_basis
 from .backends.gerchberg_saxton import RetrievalConfig, gerchberg_saxton
 from .backends.optimization import OpticalConfig, fit_zernike_from_psf
 from .backends.phase_diversity import PhaseDiversityConfig, fit_phase_diversity
+from .defocus import defocus_to_pv_waves, resolve_defocus
 from .zernike_fit import ZernikeConfig, fit_zernike, resolve_sign_ambiguity
 
 Method = Literal["gerchberg_saxton", "optimization", "phase_diversity"]
 METHODS: Tuple[Method, ...] = ("gerchberg_saxton", "optimization", "phase_diversity")
+
+
+def _resolve_diversity(defocus, defocus_pv_waves, focal_shift, f_number, wavelength) -> float:
+    """Diversité ``a₄`` [m RMS] depuis l'une des trois formes (:func:`defocus.resolve_defocus`), journalisée."""
+    a4 = resolve_defocus(
+        defocus, defocus_pv_waves=defocus_pv_waves, focal_shift=focal_shift,
+        f_number=f_number, wavelength=wavelength,
+    )
+    logger.info(
+        f"Diversité : a4 = {a4 * 1e9:.2f} nm RMS = "
+        f"{defocus_to_pv_waves(a4, wavelength):.3f} onde(s) crête à creux"
+    )
+    return a4
 
 
 def psf_to_wfe(
@@ -80,6 +94,9 @@ def psf_to_wfe(
     # --- Diversité de phase (2 PSF) ---
     diversity_path: Optional[Union[str, Path]] = None,
     defocus: Optional[float] = None,
+    defocus_pv_waves: Optional[float] = None,
+    focal_shift: Optional[float] = None,
+    f_number: Optional[float] = None,
     roi_radius: int = 32,
     loss: str = "soft_l1",
     poisson_weighting: bool = True,
@@ -180,8 +197,23 @@ def psf_to_wfe(
         when ``method="phase_diversity"``; ignored (with a warning
         otherwise) for the other methods.
     defocus : float, optional
-        [phase_diversity] Known diversity defocus [m]. Required when
-        ``method="phase_diversity"``.
+        [phase_diversity] Known diversity as the **Zernike coefficient**
+        ``a₄`` of the defocus mode: RMS wavefront error [m], not an axial
+        focal shift (275e-9 m at 550 nm = λ/2 RMS ≈ 1.73 waves PV). One of
+        ``defocus``, ``defocus_pv_waves`` or ``focal_shift`` is required when
+        ``method="phase_diversity"`` (several only if they agree) — see
+        :mod:`eoqual.phaseretrieval.defocus` and
+        ``docs/technique/implementation.md`` §6.3.1.
+    defocus_pv_waves : float, optional
+        [phase_diversity] Same diversity as a peak-to-valley wavefront
+        error [waves], the usual figure in the literature (about 0.5 to 2):
+        ``a₄ = PV · λ / (2√3)``.
+    focal_shift : float, optional
+        [phase_diversity] Same diversity as an axial shift ``Δz`` of the
+        detector / image plane [m] (µm to mm): ``a₄ = Δz / (16√3 N²)``.
+    f_number : float, optional
+        [phase_diversity] Working f-number ``N`` for ``focal_shift``.
+        Default: ``focal_length / pupil_diameter``.
     roi_radius : int
         [phase_diversity] Half-width of the region of interest [px].
     loss : str
@@ -244,7 +276,8 @@ def psf_to_wfe(
     ------
     ValueError
         If ``method`` is unknown, or if ``method="phase_diversity"`` is
-        requested without ``diversity_path``/``defocus``.
+        requested without ``diversity_path`` or without any of ``defocus``,
+        ``defocus_pv_waves``, ``focal_shift`` (or with inconsistent ones).
     """
     if method not in METHODS:
         raise ValueError(f"Unknown method {method!r}; expected one of {METHODS}")
@@ -354,8 +387,9 @@ def psf_to_wfe(
     else:  # method == "phase_diversity"
         if diversity_path is None:
             raise ValueError("method='phase_diversity' requires diversity_path (second PSF).")
-        if defocus is None:
-            raise ValueError("method='phase_diversity' requires a known 'defocus' [m].")
+        defocus = _resolve_diversity(
+            defocus, defocus_pv_waves, focal_shift, f_number or focal_length / pupil_diameter, wavelength,
+        )
 
         psf_defocus = load_image(diversity_path)
         psf_defocus = psf_defocus / np.sum(psf_defocus)
@@ -502,7 +536,25 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--diversity", type=Path, default=None,
         help="[phase_diversity] Path to the second (defocused) PSF.",
     )
-    parser.add_argument("--defocus", type=float, default=None, help="[phase_diversity] Known defocus in metres")
+    parser.add_argument(
+        "--defocus", type=float, default=None,
+        help="[phase_diversity] Known diversity as the Zernike coefficient a4 "
+             "of the defocus: RMS wavefront error in metres (e.g. 275e-9), "
+             "not a focal shift. Alternatives: --defocus_pv_waves, --focal_shift.",
+    )
+    parser.add_argument(
+        "--defocus_pv_waves", type=float, default=None,
+        help="[phase_diversity] Diversity as a peak-to-valley wavefront error in waves (e.g. 1.0).",
+    )
+    parser.add_argument(
+        "--focal_shift", type=float, default=None,
+        help="[phase_diversity] Diversity as an axial shift of the detector in metres "
+             "(e.g. 4.4e-4); uses --f_number, default focal_length / pupil_diameter.",
+    )
+    parser.add_argument(
+        "--f_number", type=float, default=None,
+        help="[phase_diversity] Working f-number for --focal_shift.",
+    )
     parser.add_argument("--roi_radius", type=int, default=32, help="[phase_diversity] ROI half-width in pixels")
     parser.add_argument("--loss", type=str, default="soft_l1", help="[phase_diversity] Robust loss function")
     parser.add_argument(
@@ -587,6 +639,9 @@ def main() -> None:
             "fit_piston_tilt": args.fit_piston_tilt,
             "diversity": str(args.diversity) if args.diversity else None,
             "defocus": args.defocus,
+            "defocus_pv_waves": args.defocus_pv_waves,
+            "focal_shift": args.focal_shift,
+            "f_number": args.f_number,
             "roi_radius": args.roi_radius,
             "loss": args.loss,
             "poisson_weighting": args.poisson_weighting,
@@ -627,7 +682,10 @@ def main() -> None:
         seed=proc_param["seed"],
         fit_piston_tilt=proc_param["fit_piston_tilt"],
         diversity_path=proc_param["diversity"],
-        defocus=proc_param["defocus"],
+        defocus=proc_param.get("defocus"),
+        defocus_pv_waves=proc_param.get("defocus_pv_waves"),
+        focal_shift=proc_param.get("focal_shift"),
+        f_number=proc_param.get("f_number"),
         roi_radius=proc_param["roi_radius"],
         loss=proc_param["loss"],
         poisson_weighting=proc_param["poisson_weighting"],

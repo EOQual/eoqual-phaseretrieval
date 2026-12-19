@@ -29,15 +29,18 @@ des trois méthodes ne fait partie de ce dépôt.
 
 1. **Acquisition des images**
    - PSF focalisée (à focus nominal).
-   - PSF avec une diversité connue (ex. défocus de $\Delta z$ introduit
-     volontairement).
+   - PSF avec une diversité connue (ex. défocalisation introduite
+     volontairement, par un déplacement $\Delta z$ du détecteur ou une
+     lame de diversité ; typiquement autour d'une onde crête à creux).
 
 2. **Modélisation du système**
    - Fonction pupille $P(\xi,\eta)$ (circulaire, annulaire, obstruction
      centrale, araignées) → masque binaire dans ce projet.
    - Longueur d'onde $\lambda$.
-   - Paramètre de diversité (défocus $\Delta z$ → phase quadratique connue,
-     mode de Noll $Z_4$).
+   - Paramètre de diversité : phase quadratique connue, mode de Noll
+     $Z_4$, de coefficient $a_4$ [m RMS]. Elle se donne en $a_4$, en ondes
+     crête à creux ou en déplacement $\Delta z$ du détecteur avec le nombre
+     d'ouverture ([§6.3.1](implementation.md#631-la-diversité-de-défocalisation--trois-façons-de-la-donner)).
 
 3. **Algorithme de récupération**
    ```text

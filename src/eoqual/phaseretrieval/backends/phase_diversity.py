@@ -27,6 +27,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.optimize import least_squares
 
+from ..defocus import DEFAULT_DEFOCUS, resolve_defocus
 from ..optics import phase_from_coefficients, psf_from_phase, wfe_map_to_phase
 from ..zernike_basis_orthogonal import resolve_zernike_basis
 from ..zernike_priors import build_prior_bounds, build_prior_penalty, feasible_start
@@ -43,8 +44,16 @@ class PhaseDiversityConfig:
         Wavelength [m].
     zernike_order : int
         Number of fitted Zernike modes (piston/tip/tilt excluded from the fit).
-    defocus : float
-        Known diversity defocus [m] applied on the second PSF.
+    defocus : float, optional
+        Known diversity applied on the second PSF, as the **Zernike
+        coefficient** ``a₄`` of the defocus mode: RMS wavefront error [m]
+        (not an axial focal shift). 275e-9 m at 550 nm is λ/2 RMS, i.e.
+        ≈ 1.73 waves peak-to-valley. Give this, **or** ``defocus_pv_waves``,
+        **or** ``focal_shift`` with ``f_number`` (see
+        :mod:`eoqual.phaseretrieval.defocus` and
+        ``docs/technique/implementation.md`` §6.3.1). After construction,
+        this attribute always holds the resolved ``a₄`` [m]; with none of
+        the three given it defaults to 275e-9 m.
     roi_radius : int
         Half-width [px] of the square region of interest used in the cost
         function (centred on the PSF): the residual is computed only on the
@@ -113,10 +122,28 @@ class PhaseDiversityConfig:
         equivalent in spirit to ``zernike_priors`` but as a hard bound
         (:func:`eoqual.phaseretrieval.zernike_priors.build_prior_bounds`).
         ``None`` (default) leaves every mode unbounded.
+    defocus_pv_waves : float, optional
+        Diversity as the peak-to-valley wavefront error of the defocus
+        [waves] — the usual figure in the phase-diversity literature
+        (about 0.5 to 2 waves PV); converted with ``a₄ = PV · λ / (2√3)``.
+    focal_shift : float, optional
+        Diversity as an axial shift ``Δz`` of the detector / image plane [m]
+        (typically µm to mm); needs ``f_number``. Converted with
+        ``a₄ = Δz / (16√3 N²)`` (paraxial).
+    f_number : float, optional
+        Working f-number ``N = f / D`` (image space), for ``focal_shift``.
+
+    Notes
+    -----
+    Several of ``defocus``, ``defocus_pv_waves`` and ``focal_shift`` may be
+    given only if they agree; otherwise :class:`ValueError`. A positive
+    value of any of them gives a positive ``a₄`` (pupil phase higher at the
+    edge than at the centre); check once which physical direction that is
+    on the instrument.
     """
     wavelength: float = 550e-9
     zernike_order: int = 36
-    defocus: float = 275e-9
+    defocus: Optional[float] = None
     roi_radius: int = 32
     loss: str = "soft_l1"
     poisson_weighting: bool = True
@@ -127,6 +154,15 @@ class PhaseDiversityConfig:
     known_ho_wfe_nm: Optional[NDArray[np.float64]] = None
     zernike_priors: Optional[Dict[int, Tuple[float, float]]] = None
     zernike_bounds: Optional[Dict[int, Tuple[float, float]]] = None
+    defocus_pv_waves: Optional[float] = None
+    focal_shift: Optional[float] = None
+    f_number: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        self.defocus = resolve_defocus(
+            self.defocus, defocus_pv_waves=self.defocus_pv_waves, focal_shift=self.focal_shift,
+            f_number=self.f_number, wavelength=self.wavelength, default=DEFAULT_DEFOCUS,
+        )
 
 
 def build_roi_mask(shape: Tuple[int, int], radius: int) -> NDArray[np.bool_]:
@@ -199,17 +235,19 @@ def diversity_phase(
     basis : NDArray
         Zernike basis; ``basis[3]`` is the (Noll) defocus mode.
     defocus : float
-        Diversity defocus [m].
+        Zernike coefficient ``a₄`` of the diversity [m RMS wavefront
+        error] — see :mod:`eoqual.phaseretrieval.defocus` to convert from
+        a peak-to-valley value or an axial focal shift.
     wavelength : float
-        Wavelength [m], used to convert the defocus to radians.
+        Wavelength [m], for the metres → radians conversion.
 
     Returns
     -------
     NDArray
-        Diversity phase map [rad].
+        Diversity phase map ``2π a₄ / λ · Z₄`` [rad].
     """
-    nm_to_rad = (2 * np.pi) / wavelength
-    return defocus * nm_to_rad * basis[3]
+    rad_per_m = (2 * np.pi) / wavelength
+    return defocus * rad_per_m * basis[3]
 
 
 def residuals(

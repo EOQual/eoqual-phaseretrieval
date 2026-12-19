@@ -49,6 +49,15 @@ coeffs_nm, phase_fit_nm, diagnostics = psf_to_wfe(
 )
 ```
 
+`defocus` est le **coefficient de Zernike** $a_4$ de la diversité, en
+mètres RMS de front d'onde (275e-9 m = λ/2 RMS à 550 nm, soit 1,73 onde
+crête à creux), et non un déplacement du plan focal. La même diversité
+peut se donner en ondes crête à creux, la grandeur usuelle de la
+littérature (`defocus_pv_waves=1.0`), ou en déplacement axial du détecteur
+(`focal_shift=0.44e-3`, nombre d'ouverture `f_number`, par défaut
+`focal_length / pupil_diameter`) : voir la
+[référence technique](docs/technique/implementation.md) §6.3.1.
+
 `method=` sélectionne l'algorithme (`"gerchberg_saxton"`, `"optimization"`
 ou `"phase_diversity"`) derrière ce même point d'entrée — voir
 `eoqual.phaseretrieval.runner.list_methods()` pour l'afficher en console,
@@ -68,6 +77,7 @@ Ligne de commande équivalente :
 python -m eoqual.phaseretrieval.pipeline --method phase_diversity \
     --psf psf.tiff --mask mask.tiff --output out/ \
     --diversity psf_defocus.tiff --defocus 275e-9
+# ou : --defocus_pv_waves 1.732   ou : --focal_shift 4.877e-4   (F/8 : focal_length / pupil_diameter)
 ```
 
 ## Catalogue des méthodes
@@ -166,6 +176,8 @@ usage: -c [-h] --psf PSF --mask MASK --output OUTPUT
           [--aperture_threshold APERTURE_THRESHOLD] [--orthogonal_basis]
           [--max_iter MAX_ITER] [--beta BETA] [--seed SEED]
           [--fit_piston_tilt] [--diversity DIVERSITY] [--defocus DEFOCUS]
+          [--defocus_pv_waves DEFOCUS_PV_WAVES] [--focal_shift FOCAL_SHIFT]
+          [--f_number F_NUMBER]
           [--roi_radius ROI_RADIUS] [--loss LOSS] [--poisson_weighting]
           [--sign_prior_index SIGN_PRIOR_INDEX]
           [--sign_prior_sign SIGN_PRIOR_SIGN] [--known_ho_wfe KNOWN_HO_WFE]
@@ -229,7 +241,18 @@ options:
   --fit_piston_tilt     [optimization] Also fit piston/tip/tilt (Z1-Z3).
   --diversity DIVERSITY
                         [phase_diversity] Path to the second (defocused) PSF.
-  --defocus DEFOCUS     [phase_diversity] Known defocus in metres
+  --defocus DEFOCUS     [phase_diversity] Known diversity as the Zernike
+                        coefficient a4 of the defocus: RMS wavefront error in
+                        metres (e.g. 275e-9), not a focal shift. Alternatives:
+                        --defocus_pv_waves, --focal_shift.
+  --defocus_pv_waves DEFOCUS_PV_WAVES
+                        [phase_diversity] Diversity as a peak-to-valley
+                        wavefront error in waves (e.g. 1.0).
+  --focal_shift FOCAL_SHIFT
+                        [phase_diversity] Diversity as an axial shift of the
+                        detector in metres (e.g. 4.4e-4); uses --f_number,
+                        default focal_length / pupil_diameter.
+  --f_number F_NUMBER   [phase_diversity] Working f-number for --focal_shift.
   --roi_radius ROI_RADIUS
                         [phase_diversity] ROI half-width in pixels
   --loss LOSS           [phase_diversity] Robust loss function

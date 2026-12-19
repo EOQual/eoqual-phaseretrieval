@@ -26,6 +26,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ..backends.phase_diversity import diversity_phase
+from ..defocus import DEFAULT_DEFOCUS, resolve_defocus
 from ..optics import phase_from_coefficients, psf_from_phase, wfe_map_to_phase
 from ..pupil import PupilGenerator
 from ..zernike_basis_orthogonal import resolve_zernike_basis
@@ -46,9 +47,15 @@ class PhaseDiversitySimulationConfig:
         Taille (pixels) de la grille PSF/pupille, carrée.
     zernike_order : int
         Nombre de modes de Zernike (ordre de Noll) de la base utilisée.
-    defocus : float
-        Défocus de diversité connu [m] — même convention que
-        ``backends.phase_diversity.PhaseDiversityConfig.defocus``.
+    defocus : float, optional
+        Diversité connue, en **coefficient de Zernike** ``a₄`` du mode de
+        défocalisation : erreur de front d'onde RMS [m], pas un déplacement
+        du plan focal — même convention que
+        ``backends.phase_diversity.PhaseDiversityConfig.defocus``. Donner
+        ``defocus``, **ou** ``defocus_pv_waves``, **ou** ``focal_shift`` avec
+        ``f_number`` (:mod:`eoqual.phaseretrieval.defocus`). Après
+        construction, l'attribut contient toujours ``a₄`` [m] ; sans aucun
+        des trois, 275e-9 m (λ/2 RMS à 550 nm, ≈ 1,73 onde crête à creux).
     noise : DetectorNoiseConfig, optional
         Bruit détecteur (Poisson + lecture) appliqué aux deux images.
         ``None`` (défaut) : paire idéale, sans bruit.
@@ -85,16 +92,33 @@ class PhaseDiversitySimulationConfig:
         Appliqué de façon cohérente au masque généré et à la base de
         Zernike (vérité bas ordre *et* terme de diversité, tous deux
         construits à partir de la même base).
+    defocus_pv_waves : float, optional
+        Diversité en front d'onde crête à creux [ondes], la grandeur
+        usuelle de la littérature : ``a₄ = PV · λ / (2√3)``.
+    focal_shift : float, optional
+        Diversité en déplacement axial ``Δz`` du détecteur [m] ; demande
+        ``f_number`` : ``a₄ = Δz / (16√3 N²)``.
+    f_number : float, optional
+        Nombre d'ouverture de travail ``N = f / D``, pour ``focal_shift``.
     """
 
     wavelength: float = 550e-9
     npix: int = 256
     zernike_order: int = 15
-    defocus: float = 275e-9
+    defocus: Optional[float] = None
     noise: Optional[DetectorNoiseConfig] = None
     orthogonal_basis: bool = False
     known_ho_wfe_nm: Optional[NDArray[np.float64]] = None
     aperture_px: Optional[int] = None
+    defocus_pv_waves: Optional[float] = None
+    focal_shift: Optional[float] = None
+    f_number: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        self.defocus = resolve_defocus(
+            self.defocus, defocus_pv_waves=self.defocus_pv_waves, focal_shift=self.focal_shift,
+            f_number=self.f_number, wavelength=self.wavelength, default=DEFAULT_DEFOCUS,
+        )
 
 
 def simulate_phase_diversity_pair(

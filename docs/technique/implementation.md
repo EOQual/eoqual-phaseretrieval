@@ -144,6 +144,96 @@ coût — pas de fenêtre dure qui coupe le signal, mais une pondération douce
 fit quand il est sous-contraint (`l2_reg`, ordre élevé + PSF peu
 lumineuse/bruitée).
 
+#### 6.3.1 La diversité de défocalisation : trois façons de la donner
+
+Le modèle de la diversité de phase ajoute à la seconde PSF une phase
+connue
+
+$$\varphi_\text{div} = \frac{2\pi}{\lambda}\, a_4\, Z_4,
+\qquad Z_4 = \sqrt{3}\,(2\rho^2 - 1),$$
+
+où $Z_4$ est le mode de défocalisation de Noll (RMS 1 sur le disque unité,
+[3]). En interne, la diversité est donc toujours le **coefficient de
+Zernike** $a_4$ : l'erreur de front d'onde RMS du terme de défocalisation,
+en **mètres** (`PhaseDiversityConfig.defocus`). Ce n'est **pas** un
+déplacement du plan focal.
+
+Trois grandeurs décrivent la même diversité ; on en donne **une seule**
+(plusieurs sont acceptées si elles concordent, sinon `ValueError`) :
+
+| Grandeur | Paramètre | Usage | Conversion vers $a_4$ [m RMS] |
+|---|---|---|---|
+| coefficient de Zernike $a_4$ [m RMS] | `defocus` | modèle, coefficients de Zernike | — |
+| front d'onde crête à creux $W_{020}$ [ondes] | `defocus_pv_waves` | littérature de la diversité de phase | $a_4 = \text{PV}\cdot\lambda / (2\sqrt{3})$ |
+| déplacement axial $\Delta z$ du détecteur [m] + nombre d'ouverture $N$ | `focal_shift`, `f_number` | réglage de l'instrument | $a_4 = \Delta z / (16\sqrt{3}\,N^2)$ |
+
+**D'où viennent les conversions.**
+
+- Un défaut de mise au point pur s'écrit $W(\rho) = W_{020}\,\rho^2$ ; son
+  amplitude crête à creux (centre–bord de la pupille) est $W_{020}$. Le
+  terme $a_4 Z_4$ a le même terme en $\rho^2$ pour $W_{020} = 2\sqrt{3}\,a_4$
+  (le reste est un piston, sans effet sur la PSF), d'où
+  $a_4 = W_{020}/(2\sqrt{3})$.
+- Un déplacement axial $\Delta z$ du plan image, pour un nombre d'ouverture
+  de travail $N = f/D$ (espace image), produit
+  $W_{020} = \Delta z/(8N^2)$ (approximation paraxiale ; Goodman [4],
+  chap. 6, §6.4.4 de la 2ᵉ édition). D'où
+  $a_4 = \Delta z/(16\sqrt{3}\,N^2)$, indépendant de $\lambda$.
+- La phase crête à creux vaut $2\pi\,W_{020}/\lambda$ radians.
+
+**Ordres de grandeur.** La littérature donne la diversité presque toujours
+en ondes crête à creux, autour de **1 onde** (plage utile 0,5 à 2 ;
+l'optimum dépend du nombre de modes ajustés [23]). JWST/NIRCam mesure son
+front d'onde avec des lentilles faibles de ±4, ±8 et +12 ondes crête à
+creux à 2,12 µm [24]. $\Delta z$ est un déplacement mécanique, de quelques
+dizaines de micromètres à quelques millimètres — jamais des nanomètres :
+
+| $a_4$ (RMS) | à λ = 550 nm | crête à creux | $\Delta z$ à F/10 |
+|---|---|---|---|
+| 158,8 nm | λ/3,46 | 1 onde | 0,44 mm |
+| 275 nm (défaut) | λ/2 | 1,73 onde | 0,76 mm |
+
+**Signe.** Une valeur positive de l'une des trois grandeurs donne
+$a_4 > 0$ : dans ce modèle, la phase pupillaire est alors plus élevée au
+bord qu'au centre. Le sens physique correspondant (détecteur rapproché ou
+éloigné de l'optique) dépend des conventions de l'instrument : le vérifier
+une fois sur un cas connu (simulation, ou série de mesures à travers le
+foyer). Une diversité de mauvais signe biaise les modes pairs du fit.
+
+**Domaine de validité.**
+
+- La relation $\Delta z \to W_{020}$ est paraxiale et suppose que la
+  diversité est un déplacement du détecteur (ou du plan image). Pour une
+  lame ou une lentille de diversité, donner directement sa valeur crête à
+  creux, issue de sa conception ou de son étalonnage.
+- La valeur crête à creux se rapporte au terme $W_{020}$, du centre au
+  bord de la pupille **pleine**, même avec une obstruction centrale : sur
+  une pupille annulaire d'obstruction $\varepsilon$, l'écart crête à creux
+  réellement présent dans l'ouverture n'est que $W_{020}(1-\varepsilon^2)$.
+  C'est la convention de la littérature et des lentilles de NIRCam.
+- $N$ est le nombre d'ouverture **de travail** dans l'espace image. Dans
+  `psf_to_wfe`, il vaut par défaut `focal_length / pupil_diameter`.
+
+**Dans le code.** Les conversions sont dans
+[`defocus.py`](https://github.com/EOQual/eoqual-phaseretrieval/blob/main/src/eoqual/phaseretrieval/defocus.py) :
+`pv_waves_to_defocus`, `focal_shift_to_defocus`, leurs inverses
+`defocus_to_pv_waves` et `defocus_to_focal_shift`, et `resolve_defocus`, qui
+applique la règle « une seule, ou plusieurs concordantes ».
+`PhaseDiversityConfig` et `PhaseDiversitySimulationConfig` acceptent les
+trois formes et contiennent toujours, après construction, $a_4$ [m] dans
+`defocus` ; sans aucune des trois, ce coefficient vaut 275e-9 m.
+`psf_to_wfe` et la ligne de commande (`--defocus`, `--defocus_pv_waves`,
+`--focal_shift`, `--f_number`) exigent l'une des trois et journalisent la
+diversité retenue en nm RMS et en ondes crête à creux.
+
+```python
+from eoqual.phaseretrieval.backends.phase_diversity import PhaseDiversityConfig
+
+PhaseDiversityConfig(defocus=275e-9)                   # a4 [m RMS]
+PhaseDiversityConfig(defocus_pv_waves=1.0)             # 1 onde crête à creux
+PhaseDiversityConfig(focal_shift=0.44e-3, f_number=10) # Δz = 0,44 mm à F/10
+```
+
 ### 6.4 Validation
 
 La validation numérique utilise le module de simulation (§6.7,
@@ -347,7 +437,8 @@ chaque fois) — passer à un jacobien analytique ou à l'autodiff dès que
 ```bash
 python -m eoqual.phaseretrieval.pipeline \
     --method {gerchberg_saxton,optimization,phase_diversity} \
-    --psf PSF --mask MASK --output OUTPUT [--diversity DIVERSITY --defocus DEFOCUS] ...
+    --psf PSF --mask MASK --output OUTPUT \
+    [--diversity DIVERSITY (--defocus A4 | --defocus_pv_waves PV | --focal_shift DZ [--f_number N])] ...
 ```
 
 Voir `python -m eoqual.phaseretrieval.pipeline --help` (ou la section CLI
@@ -371,7 +462,8 @@ récupérer. Deux générateurs :
   focus/défocus, pour `"phase_diversity"`. Construit la phase de
   diversité en réutilisant directement
   `backends.phase_diversity.diversity_phase` (même convention d'unité et
-  de signe que `PhaseDiversityConfig.defocus`) : le `defocus` renvoyé par
+  de signe que `PhaseDiversityConfig.defocus`, et mêmes trois formes de
+  diversité, §6.3.1) : le `defocus` renvoyé par
   le simulateur se réinjecte tel quel dans `fit_phase_diversity`, sans
   conversion.
 
