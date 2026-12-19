@@ -23,7 +23,8 @@ from typing import Dict, Literal, Tuple
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.special import erf, j1
+
+from eoqual.core.psf import integrated_profile
 
 ProfileType = Literal["gaussian", "moffat", "airy"]
 
@@ -45,7 +46,10 @@ def integrated_star_profile(
     shape : tuple of int
         ``(H, W)`` taille de l'image.
     center : tuple of float
-        ``(y0, x0)`` centre sub-pixel de l'étoile.
+        ``(y0, x0)`` centre sub-pixel de l'étoile. Convention : le pixel
+        ``(i, j)`` couvre ``[i - 0.5, i + 0.5] × [j - 0.5, j + 0.5]``, son
+        centre est donc en ``(i, j)`` ; ``center=(10, 10)`` place le pic au
+        milieu du pixel ``(10, 10)``.
     profile : {"gaussian", "moffat", "airy"}
         Type de profil.
 
@@ -77,47 +81,13 @@ def integrated_star_profile(
     - ``"airy"`` : ``radius_zero=2.0`` [px] (rayon du premier zéro
       d'Airy — voir :func:`airy_radius_from_wavelength` pour le relier à
       $\\lambda$, $D$ et la focale), ``amplitude=1.0``.
+
+    Le calcul est délégué à :func:`eoqual.core.psf.integrated_profile`,
+    même convention de pixel pour les trois profils.
     """
-    h, w = shape
-    y0, x0 = center
-
-    if profile == "gaussian":
-        sigma_y, sigma_x = params.get("sigma", (1.5, 1.5))
-        amplitude = params.get("amplitude", 1.0)
-        y_grid, x_grid = np.indices((h, w))
-        val_x = (
-            erf((x_grid + 0.5 - x0) / (sigma_x * np.sqrt(2)))
-            - erf((x_grid - 0.5 - x0) / (sigma_x * np.sqrt(2)))
-        )
-        val_y = (
-            erf((y_grid + 0.5 - y0) / (sigma_y * np.sqrt(2)))
-            - erf((y_grid - 0.5 - y0) / (sigma_y * np.sqrt(2)))
-        )
-        return (amplitude * 0.25 * val_x * val_y).astype(np.float32)
-
-    y_sub, x_sub = np.mgrid[0:h:1 / oversample, 0:w:1 / oversample]
-    offset = (1 / oversample) / 2.0
-    y_sub = y_sub + offset
-    x_sub = x_sub + offset
-    r = np.sqrt((x_sub - x0) ** 2 + (y_sub - y0) ** 2)
-
-    if profile == "moffat":
-        alpha = params.get("alpha", 2.0)
-        beta = params.get("beta", 4.765)
-        amp = params.get("amplitude", 1.0)
-        high_res = amp * (1 + r ** 2 / alpha ** 2) ** (-beta)
-
-    elif profile == "airy":
-        r_zero = params.get("radius_zero", 2.0)
-        amp = params.get("amplitude", 1.0)
-        k = 3.8317 / r_zero  # 1er zéro de J1 -> rayon = radius_zero
-        x_val = k * r + 1e-8
-        high_res = amp * (2 * j1(x_val) / x_val) ** 2
-
-    else:
-        raise ValueError(f"profile inconnu : {profile!r} (attendu gaussian/moffat/airy)")
-
-    return high_res.reshape(h, oversample, w, oversample).mean(axis=(1, 3)).astype(np.float32)
+    return integrated_profile(shape, center, profile, params, oversample=oversample).astype(
+        np.float32
+    )
 
 
 def airy_radius_from_wavelength(

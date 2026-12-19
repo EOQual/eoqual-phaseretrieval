@@ -2,6 +2,15 @@
 
 ## Non publié
 
+- Correction : `simulation.star_profiles.integrated_star_profile` plaçait
+  les profils de Moffat et d'Airy un demi-pixel trop bas et trop à gauche
+  (le pixel `i` y couvrait `[i, i + 1]`, alors que le profil gaussien et
+  eoqual-core le font couvrir `[i - 0.5, i + 0.5]`). Le pic d'une étoile
+  centrée sur un pixel se répartissait sur deux pixels (pic à environ
+  65 % de sa valeur). Le centre `(y0, x0)` désigne désormais le milieu du
+  pixel pour les trois profils ; le calcul est délégué à
+  `eoqual.core.psf.integrated_profile`. Concerne aussi
+  `simulate_bayer_star`. Test `test_star_profiles.py`.
 - Diversité de phase : la défocalisation de diversité se donne au choix en
   coefficient de Zernike $a_4$ [m RMS] (`defocus`, inchangé), en ondes
   crête à creux (`defocus_pv_waves`, la grandeur usuelle de la
