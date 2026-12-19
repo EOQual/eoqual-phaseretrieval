@@ -6,12 +6,33 @@ Les références numérotées [n] renvoient à la [bibliographie](bibliographie.
 
 ### 5.0 D'où vient la PSF d'entrée ?
 
-`psf_to_wfe` ([§6](implementation.md#6-implémentation-technique)) part d'une PSF déjà formée — mais sur un instrument réel,
-cette PSF unique est rarement une simple exposition brute : elle est le
-plus souvent **reconstruite à partir d'un burst** de plusieurs images
-légèrement décalées (dithering, agilité du satellite, turbulence
-moyennée), pour dépasser le sous-échantillonnage du détecteur. Trois
-familles de méthodes, par complexité croissante :
+`psf_to_wfe` ([§6](implementation.md#6-implémentation-technique)) part d'une PSF déjà formée, **quelle que soit son
+origine** : le module ne suppose rien sur la façon dont elle a été
+obtenue, seulement son échantillonnage (`pixel_pitch`, `oversampling`,
+[§12](resolutions.md#12-résolutions-multiples--masque-carte-ho-psf-suréchantillonnée)) et la pupille. Origines courantes :
+
+- **source ponctuelle** (étoile, collimateur au sol) : une exposition,
+  ou une PSF reconstruite à partir de plusieurs images (ci-dessous) ;
+- **PSF estimée sur des scènes étendues** : déconvolution aveugle
+  contrainte par l'optique ou estimateur appris (eoqual-deconvolution),
+  à partir des images courantes, sans acquisition dédiée ;
+- **simulation** : PSF d'un modèle de conception, ou cas de test
+  ([§6.7](implementation.md#67-module-de-simulation-données-à-vérité-connue)).
+
+Le modèle direct est aujourd'hui celui de la diffraction seule
+([§11](modele-systeme.md#11-vers-un-modèle-système-complet-extensions-futures)) : une PSF qui contient aussi l'intégration sur le pixel,
+le jitter ou le filé — ce qui est le cas d'une PSF estimée sur des scènes,
+donnée sur la grille du détecteur — n'est interprétée correctement
+qu'une fois ces contributions retirées, ou modélisées comme le prévoit
+§11.1 ; sinon elles sont attribuées à des aberrations. De même, une PSF
+sous-échantillonnée (Q < 2, cas courant en observation de la Terre) doit
+être suréchantillonnée avant d'entrer dans le modèle.
+
+Pour une source ponctuelle, la PSF est rarement une simple exposition
+brute : elle est le plus souvent **reconstruite à partir d'un burst** de
+plusieurs images légèrement décalées (dithering, agilité du satellite,
+turbulence moyennée), pour dépasser le sous-échantillonnage du détecteur.
+Trois familles de méthodes, par complexité croissante :
 
 - **Shift-and-Add / Drizzle** — recalage sous-pixel (souvent par
   corrélation de phase) puis projection/empilement sur une grille

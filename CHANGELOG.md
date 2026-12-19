@@ -1,5 +1,14 @@
 # Change Log
 
+## Non publié
+
+- Documentation : le module est présenté comme indépendant de l'origine
+  de la PSF (source ponctuelle, PSF estimée sur des scènes étendues,
+  simulation), avec les conditions d'usage d'une PSF donnée sur la grille
+  du détecteur (contributions hors optique à retirer ou modéliser,
+  suréchantillonnage si Q < 2) : `guide.md` §5.0, `observation-terre.md`
+  §8.1-8.2, `modele-systeme.md` §11.
+
 ## 0.6.0 (2026-12-19)
 
 - eoqual-core épinglé sur v0.7.0. Les formules partagées viennent

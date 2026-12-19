@@ -12,6 +12,14 @@ une intégrale sur le spectre du filtre). Cette section synthétise, à titre
 de feuille de route, un modèle plus complet identifié lors de la revue de
 notes internes sur la diversité de phase.
 
+Ce modèle complet conditionne aussi l'usage du module sur des PSF qui ne
+viennent pas d'une source ponctuelle reconstruite sur grille fine
+([§5.0](guide.md#50-doù-vient-la-psf-dentrée-)) : une PSF estimée sur des scènes est donnée sur la grille du
+détecteur et contient l'intégration sur le pixel, le jitter et le filé ;
+à Q < 2, elle est en outre repliée par l'échantillonnage, ce que le
+produit d'OTF ci-dessous ne représente pas (il faudrait y ajouter la
+décimation, qui replie les fréquences au-delà de Nyquist).
+
 ### 11.1 Décomposition multiplicative en OTF
 
 $$

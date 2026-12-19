@@ -11,11 +11,13 @@ ou agile), et la piste « maximum de vraisemblance / pondération Poisson »
 
 ### 8.1 Contexte spécifique à la télédétection
 
-- **Cible et acquisition.** Contrairement à un télescope astronomique, le
-  diagnostic se fait généralement lors de campagnes dédiées (visée sur une
-  étoile, manœuvre de défocalisation contrôlée) plutôt qu'en continu ; le
-  traitement est fait au sol, pas en temps réel — le budget de calcul est
-  donc rarement la contrainte dominante.
+- **Cible et acquisition.** Deux sources de PSF : les campagnes dédiées
+  (visée sur une étoile, manœuvre de défocalisation contrôlée), et les
+  images courantes de scènes terrestres, sur lesquelles la PSF peut être
+  estimée sans acquisition dédiée (déconvolution aveugle contrainte par
+  l'optique ou estimateur appris, eoqual-deconvolution) puis passée à ce
+  module ([§5.0](guide.md#50-doù-vient-la-psf-dentrée-)). Le traitement est fait au sol, pas en temps
+  réel — le budget de calcul est donc rarement la contrainte dominante.
 - **Le signe compte opérationnellement.** Se tromper de signe sur $Z_4$
   revient à commander le mécanisme de mise au point (typiquement un
   actionneur thermique sur le miroir secondaire) **dans le mauvais sens** —
@@ -40,6 +42,10 @@ ou agile), et la piste « maximum de vraisemblance / pondération Poisson »
   l'objet ponctuel (source du type étoile), valide pour les campagnes
   dédiées mais pas pour un suivi de focus à partir de l'imagerie
   opérationnelle courante — voir [§6.5](implementation.md#65-étendre-le-code-ajouter-une-4ᵉ-méthode) si cette extension est souhaitée.
+  L'autre voie, en deux temps, estime d'abord la PSF sur les scènes puis
+  en tire le front d'onde ici ; elle demande le modèle direct complet du
+  [§11](modele-systeme.md#11-vers-un-modèle-système-complet-extensions-futures), car une telle PSF est donnée sur la grille du détecteur
+  (intégration sur le pixel, jitter, filé, repliement si Q < 2).
 
 ### 8.2 Recommandation
 
@@ -58,9 +64,12 @@ ou agile), et la piste « maximum de vraisemblance / pondération Poisson »
    (instabilité quantifiée en [§3.7](principes.md#37-lever-lambiguïté-de-signe-par-un-a-priori), [§6.4](implementation.md#64-validation)) ; tout au plus comme vérification
    rapide ou initialisation.
 4. **Suivi à partir de scènes terrestres courantes (pas d'étoile dédiée)**
-   → hors du périmètre actuel du code (§8.1) ; nécessiterait un module de
-   diversité de phase *myope* (objet + aberration conjoints), sur le modèle
-   de [9, 15].
+   → deux voies (§8.1) : la diversité de phase *myope* (objet +
+   aberration conjoints, sur le modèle de [9, 15]), non implémentée ; ou
+   une PSF estimée sur les scènes (eoqual-deconvolution) passée à
+   `"optimization"`, avec `sign_prior` ou une diversité connue pour le
+   signe, à condition de retirer ou de modéliser les contributions hors
+   optique ([§11](modele-systeme.md#11-vers-un-modèle-système-complet-extensions-futures)) et de disposer d'une PSF suréchantillonnée.
 
 ### 8.3 La piste Poisson / maximum de vraisemblance a‑t‑elle été testée ?
 
