@@ -51,7 +51,8 @@ S \approx \exp\!\left[-\left(\frac{2\pi\sigma}{\lambda}\right)^2\right]
 \sigma = \frac{\lambda}{2\pi}\sqrt{-\ln S}
 $$
 
-(`diagnostics.wfe_rms_from_strehl`) — déjà mentionnée en [§1](principes.md#1-pourquoi-le-phaseretrieval-) [4], valable
+(`diagnostics.wfe_rms_from_strehl`, qui délègue à
+`eoqual.core.optics.wavefront.rms_from_strehl`) — déjà mentionnée en [§1](principes.md#1-pourquoi-le-phaseretrieval-) [4], valable
 pour $S \gtrsim 0.1$–0.3. Comparer ce WFE global à celui obtenu directement
 du fit Zernike (`diagnostics["residual_rms_nm"]`/`"fit_rms_nm"` de
 `zernike_fit.fit_zernike`) est un bon test de cohérence croisée.
@@ -77,7 +78,7 @@ du fit Zernike (`diagnostics["residual_rms_nm"]`/`"fit_rms_nm"` de
 ### 9.4 Diagnostics complémentaires (sans fit Zernike)
 
 `diagnostics.py` fournit aussi : `radial_profile` (profil radial moyenné
-azimutalement), `compute_mtf` (MTF par simple FFT de la PSF) et
+azimutalement), `compute_mtf` (MTF par simple FFT de la PSF, `eoqual.core.optics.psf.mtf_from_psf`) et
 `core_ellipticity` (ellipticité du cœur par moments quadratiques pondérés
 — signature du coma/astigmatisme). `compute_metrics` + `diagnose_aberration`
 combinent ces éléments en un diagnostic qualitatif rapide (« défocus

@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 
 import numpy as np
+from eoqual.core.optics.wavefront import phase_to_wavefront
 from numpy.typing import NDArray
 from scipy.optimize import least_squares
 
@@ -292,8 +293,7 @@ def fit_zernike_from_psf(
     coeffs_rad = np.zeros(cfg.zernike_order)
     coeffs_rad[active] = result.x
 
-    rad_to_nm = cfg.wavelength * 1e9 / (2 * np.pi)
-    coeffs_nm = coeffs_rad * rad_to_nm
+    coeffs_nm = phase_to_wavefront(coeffs_rad, cfg.wavelength * 1e9)
 
     model_phase = phase_from_coefficients(coeffs_rad, basis, mask)
     if known_phase_rad is not None:

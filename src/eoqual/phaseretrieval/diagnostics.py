@@ -15,8 +15,9 @@ Origine : utilitaires ``PSFAnalyzer``/``PSFMetrics`` d'un prototype
 antérieur de l'auteur, adaptés au style et aux conventions de ce projet
 (NumPy docstrings, typing, réutilisation de ``optics.py``).
 
-``airy_psf``, ``strehl_ratio``, ``radial_profile`` et ``encircled_energy``
-délèguent à ``eoqual.core.optics.psf`` (partagé avec eoqual-measure) ;
+``airy_psf``, ``strehl_ratio``, ``radial_profile``, ``encircled_energy``
+et ``compute_mtf`` délèguent à ``eoqual.core.optics.psf`` (partagé avec
+eoqual-measure), ``wfe_rms_from_strehl`` à ``eoqual.core.optics.wavefront`` ;
 ``strehl_ratio`` garde ici son avertissement via loguru. ``fwhm`` délègue
 à ``eoqual.core.estimation.edge.fwhm`` — conçue pour une LSF, mais purement
 générique (une coupe 1D avec un seul pic) : s'applique directement à une
@@ -35,6 +36,7 @@ from numpy.typing import NDArray
 
 from eoqual.core.estimation import edge as core_edge
 from eoqual.core.optics import psf as core_psf
+from eoqual.core.optics import wavefront as core_wavefront
 
 
 def airy_psf(
@@ -164,10 +166,10 @@ def wfe_rms_from_strehl(strehl: float, wavelength: float) -> float:
     :func:`zernike_fit.fit_zernike` for a direct (non-approximated) RMS from
     an actual Zernike fit.
     """
-    if not (0.0 < strehl <= 1.0):
+    if not 0.0 < strehl <= 1.0:
         raise ValueError(f"Strehl invalide (attendu dans (0, 1]) : {strehl}")
 
-    return (wavelength / (2.0 * np.pi)) * np.sqrt(-np.log(strehl))
+    return float(core_wavefront.rms_from_strehl(strehl, wavelength))
 
 
 def radial_profile(psf: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -252,9 +254,7 @@ def compute_mtf(psf: NDArray[np.float64]) -> NDArray[np.float64]:
     NDArray
         MTF, i.e. ``abs(OTF)``, normalised so that its maximum is 1.
     """
-    psf_norm = psf / psf.sum()
-    otf = np.fft.fftshift(np.fft.fft2(np.fft.ifftshift(psf_norm)))
-    mtf = np.abs(otf)
+    mtf = core_psf.mtf_from_psf(psf)
     return mtf / mtf.max()
 
 

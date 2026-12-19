@@ -25,10 +25,17 @@ d'interprétabilité physique décroissante :
 Ce projet fournit la solution générale : [`zernike_basis_orthogonal.py`](https://github.com/EOQual/eoqual-phaseretrieval/blob/main/src/eoqual/phaseretrieval/zernike_basis_orthogonal.py)
 (`ZernikeGramSchmidt`), qui ré-orthogonalise numériquement la base sur le
 masque *réel* fourni (Gram-Schmidt modifié [19, 20], réutilise
-`optics.build_zernike_basis` comme point de départ). Vérifié
-numériquement : orthogonalité quasi machine-epsilon (`< 1e-14`) aussi bien
-sur notre masque plein que sur une pupille annulaire synthétique
-(obstruction centrale). C'est un utilitaire **autonome** (`decompose`/
+`optics.build_zernike_basis` comme point de départ). Le calcul est celui
+d'`eoqual.core.optics.pupil.orthonormalize`, partagé avec les autres
+modules EOQual : produit scalaire pondéré par le masque, modes de Noll
+restreints au support du masque (un masque anti-crénelé pondère les
+pixels de bord sans déformer les modes, qui restent des combinaisons
+exactes des polynômes de Noll), seconde passe de réorthogonalisation,
+matrice de passage triangulaire vers la base de Noll
+(`ZernikeGramSchmidt.passage_matrix`). Vérifié numériquement :
+orthogonalité quasi machine-epsilon (`< 1e-14`) aussi bien sur notre
+masque plein que sur une pupille annulaire synthétique (obstruction
+centrale). C'est un utilitaire **autonome** (`decompose`/
 `reconstruct`/`as_basis_array`), et un point d'entrée commun
 (`resolve_zernike_basis`) le branche en **option** (`orthogonal_basis:
 bool = False`, sur `ZernikeConfig`, `OpticalConfig`, `PhaseDiversityConfig`

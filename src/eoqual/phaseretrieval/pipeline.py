@@ -37,6 +37,7 @@ from typing import Dict, Literal, Optional, Tuple, Union
 
 import commentjson
 import numpy as np
+from eoqual.core.optics.wavefront import phase_to_wavefront, wavefront_to_phase
 from loguru import logger
 from numpy.typing import NDArray
 
@@ -346,7 +347,7 @@ def psf_to_wfe(
             aperture_threshold=aperture_threshold,
         )
 
-    rad_to_nm = wavelength * 1e9 / (2.0 * np.pi)
+    wavelength_nm = wavelength * 1e9
     phase_nm: Optional[NDArray[np.float64]] = None
 
     # ------------------------------------------------------------------
@@ -355,7 +356,7 @@ def psf_to_wfe(
     if method == "gerchberg_saxton":
         retrieval_cfg = RetrievalConfig(max_iter=max_iter, beta=beta, verbose=verbose, seed=seed)
         phase_rad = gerchberg_saxton(psf, mask, retrieval_cfg)
-        phase_nm = phase_rad * rad_to_nm
+        phase_nm = phase_to_wavefront(phase_rad, wavelength_nm)
 
         zern_cfg = ZernikeConfig(
             order=zernike_order, wavelength=wavelength, orthogonal_basis=orthogonal_basis,
@@ -382,7 +383,10 @@ def psf_to_wfe(
             npix=N_psf, nterms=zernike_order, mask=mask, orthogonalize=orthogonal_basis,
             aperture_px=n_pup_target,
         )
-        phase_fit_nm = phase_from_coefficients(coeffs_nm / rad_to_nm, basis, mask) * rad_to_nm
+        phase_fit_nm = phase_to_wavefront(
+            phase_from_coefficients(wavefront_to_phase(coeffs_nm, wavelength_nm), basis, mask),
+            wavelength_nm,
+        )
 
     else:  # method == "phase_diversity"
         if diversity_path is None:
@@ -415,7 +419,10 @@ def psf_to_wfe(
             npix=N_psf, nterms=zernike_order, mask=mask, orthogonalize=orthogonal_basis,
             aperture_px=n_pup_target,
         )
-        phase_fit_nm = phase_from_coefficients(coeffs_nm / rad_to_nm, basis, mask) * rad_to_nm
+        phase_fit_nm = phase_to_wavefront(
+            phase_from_coefficients(wavefront_to_phase(coeffs_nm, wavelength_nm), basis, mask),
+            wavelength_nm,
+        )
 
     # ------------------------------------------------------------------
     # Correction optionnelle de l'ambiguïté de signe (1 PSF uniquement)
@@ -433,7 +440,10 @@ def psf_to_wfe(
             basis = resolve_zernike_basis(
                 npix=N_psf, nterms=zernike_order, mask=mask, orthogonalize=orthogonal_basis,
             )
-            phase_fit_nm = phase_from_coefficients(coeffs_nm / rad_to_nm, basis, mask) * rad_to_nm
+            phase_fit_nm = phase_to_wavefront(
+                phase_from_coefficients(wavefront_to_phase(coeffs_nm, wavelength_nm), basis, mask),
+                wavelength_nm,
+            )
 
     diagnostics = {"method": method, **diagnostics}
 
@@ -445,7 +455,7 @@ def psf_to_wfe(
             psf=psf,
             mask=mask,
             phase_fit_nm=phase_fit_nm,
-            rad_to_nm=rad_to_nm,
+            rad_to_nm=float(phase_to_wavefront(1.0, wavelength_nm)),
             phase_nm=phase_nm,
         )
 

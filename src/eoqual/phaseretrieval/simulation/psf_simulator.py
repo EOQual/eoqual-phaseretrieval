@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Dict, Optional, Union
 
 import numpy as np
+from eoqual.core.optics.wavefront import wavefront_to_phase
 from numpy.typing import NDArray
 
 from ..optics import phase_from_coefficients, psf_from_phase, wfe_map_to_phase
@@ -185,13 +186,13 @@ def simulate_psf_from_zernike(
         mask = PupilGenerator(npix, aperture_px=aperture_px).simple_disk()
 
     coeffs_arr_nm = coeffs_to_array(coeffs_nm, zernike_order)
-    rad_to_nm = wavelength * 1e9 / (2.0 * np.pi)
 
     basis = resolve_zernike_basis(
         npix=npix, nterms=zernike_order, mask=mask, orthogonalize=orthogonal_basis,
         aperture_px=aperture_px,
     )
-    phase_rad = phase_from_coefficients(coeffs_arr_nm / rad_to_nm, basis, mask)
+    coeffs_arr_rad = wavefront_to_phase(coeffs_arr_nm, wavelength * 1e9)
+    phase_rad = phase_from_coefficients(coeffs_arr_rad, basis, mask)
     if known_ho_wfe_nm is not None:
         phase_rad = phase_rad + wfe_map_to_phase(known_ho_wfe_nm, wavelength, mask)
     psf_truth = psf_from_phase(phase_rad, mask)

@@ -16,7 +16,9 @@ chaque coefficient.
 Ce module ré-orthogonalise numériquement la base sur le masque *réel*
 fourni, par Gram-Schmidt modifié — cf. §3.7bis de
 ``docs/technique/principes.md`` pour le contexte et les alternatives
-(polynômes annulaires de Mahajan, modes de Karhunen-Loève).
+(polynômes annulaires de Mahajan, modes de Karhunen-Loève). Le calcul est
+celui de :func:`eoqual.core.optics.pupil.orthonormalize` ; ce module y
+ajoute l'accès par indice de Noll et le choix de base des méthodes.
 
 Références
 ----------
@@ -34,6 +36,8 @@ from typing import Dict, Optional
 
 import numpy as np
 from numpy.typing import NDArray
+
+from eoqual.core.optics.pupil import orthonormalize
 
 from .optics import build_zernike_basis
 from .pupil import detect_aperture_px
@@ -65,6 +69,11 @@ class ZernikeGramSchmidt:
     ----------
     orthonormal_modes : dict[int, NDArray]
         Modes orthonormés ``{j: Z_j_ortho}``, restreints au masque.
+    passage_matrix : NDArray
+        Matrice de passage triangulaire supérieure ``r``, forme
+        ``(len(orthonormal_modes), j_max)`` : des coefficients de Noll
+        ``a`` donnent ``r @ a`` dans la base orthonormée (voir
+        :class:`eoqual.core.optics.pupil.OrthonormalBasis`).
     orthogonality_error : float
         Erreur d'orthogonalité résiduelle maximale
         (``max|<Z_i|Z_j> - delta_ij|``) — doit être proche de l'epsilon
@@ -73,12 +82,20 @@ class ZernikeGramSchmidt:
 
     Notes
     -----
-    Algorithme (Gram-Schmidt modifié, pour la stabilité numérique) :
+    Algorithme (Gram-Schmidt modifié avec seconde passe, pour la
+    stabilité numérique, :func:`eoqual.core.optics.pupil.orthonormalize`) :
 
     1. ``Z'_1 = Z_1`` (piston conservé).
     2. Pour ``j = 2, ..., j_max`` : on part du polynôme de Noll standard
-       ``Z_j``, on soustrait sa projection sur chacun des modes déjà
-       orthonormés ``Z'_1, ..., Z'_{j-1}``, puis on normalise.
+       ``Z_j`` restreint au support du masque, on soustrait sa projection
+       sur chacun des modes déjà orthonormés ``Z'_1, ..., Z'_{j-1}``, puis
+       on normalise.
+
+    Le produit scalaire est la moyenne pondérée par le masque
+    (``<a|b> = Σ a b mask / Σ mask``) : un masque anti-crénelé, à valeurs
+    dans ``[0, 1]``, pondère les pixels du bord. Un mode dont la partie
+    orthogonale aux précédents a une norme inférieure à 1e-10 fois sa
+    norme initiale est écarté comme linéairement dépendant.
 
     Les modes obtenus ne portent plus nécessairement le nom usuel de leur
     indice de Noll (« défocus », « coma », …) au-delà des tout premiers
@@ -104,34 +121,16 @@ class ZernikeGramSchmidt:
             npix=pupil_mask.shape[0], nterms=j_max, aperture_px=aperture_px,
         )
 
-        self.orthonormal_modes: Dict[int, NDArray[np.float64]] = {}
-        self._orthogonalize()
+        result = orthonormalize(self._raw_basis, pupil_mask, drop_dependent=True)
+        self.orthonormal_modes: Dict[int, NDArray[np.float64]] = {
+            int(k) + 1: result.modes[i] for i, k in enumerate(result.kept)
+        }
+        self.passage_matrix: NDArray[np.float64] = result.r
         self.orthogonality_error = self._check_orthogonality()
 
     def _inner_product(self, a: NDArray[np.float64], b: NDArray[np.float64]) -> float:
         """Produit scalaire sur la pupille : ``<a|b> = sum(a*b*mask) / sum(mask)``."""
         return float(np.sum(a * b * self.pupil_mask) / self._pupil_area)
-
-    def _norm(self, a: NDArray[np.float64]) -> float:
-        """Norme L2 sur la pupille."""
-        return float(np.sqrt(self._inner_product(a, a)))
-
-    def _orthogonalize(self) -> None:
-        for j in range(1, self.j_max + 1):
-            z_j = self._raw_basis[j - 1] * self.pupil_mask
-
-            z_ortho = z_j.copy()
-            for k in range(1, j):
-                if k in self.orthonormal_modes:
-                    projection = self._inner_product(z_j, self.orthonormal_modes[k])
-                    z_ortho = z_ortho - projection * self.orthonormal_modes[k]
-
-            norm = self._norm(z_ortho)
-            if norm < 1e-12:
-                # Mode linéairement dépendant des précédents sur ce masque : ignoré.
-                continue
-
-            self.orthonormal_modes[j] = z_ortho / norm
 
     def _check_orthogonality(self) -> float:
         j_list = sorted(self.orthonormal_modes)

@@ -16,7 +16,7 @@ directement.
 
 | Dépendance | Usage | Licence | Vérifiée via |
 |---|---|---|---|
-| eoqual-core | Base de Zernike (ordre de Noll), grille polaire, PSF de phase (`eoqual.core.optics.pupil`, depuis la 0.4.0 — poppy auparavant) ; Airy, Strehl, profil radial | MIT | Projet EOQual |
+| eoqual-core | Base de Zernike (ordre de Noll), grille polaire, PSF de phase (`eoqual.core.optics.pupil`, depuis la 0.4.0 — poppy auparavant) ; base orthonormée sur pupille réelle (`orthonormalize`) ; conversions de front d'onde et de défocalisation (`eoqual.core.optics.wavefront`) ; Airy, Strehl, profil radial, FTM d'une PSF | MIT | Projet EOQual |
 | numpy, scipy, scikit-image | Calcul numérique, optimisation (`least_squares`), redimensionnement de masque | BSD-3-Clause | Notoriété / PyPI |
 | plotly | Diagnostics visuels interactifs (`io_utils.py`) | MIT | PyPI |
 | loguru | Logs | MIT | PyPI |

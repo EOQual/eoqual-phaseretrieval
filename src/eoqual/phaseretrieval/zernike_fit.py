@@ -18,6 +18,7 @@ from typing import Dict, Optional, Tuple
 
 import numpy as np
 from eoqual.core.optics.pupil import noll_indices
+from eoqual.core.optics.wavefront import phase_to_wavefront, wavefront_to_phase
 from numpy.typing import NDArray
 
 from .zernike_basis_orthogonal import resolve_zernike_basis
@@ -129,9 +130,9 @@ def fit_zernike(
     phase_fit_rad *= pupil_mask
 
     # Conversion rad --> nm
-    rad_to_nm = zern_cfg.wavelength * 1e9 / (2.0 * np.pi)
-    coeffs_nm = coeffs_rad * rad_to_nm
-    phase_fit_nm = phase_fit_rad * rad_to_nm
+    wavelength_nm = zern_cfg.wavelength * 1e9
+    coeffs_nm = phase_to_wavefront(coeffs_rad, wavelength_nm)
+    phase_fit_nm = phase_to_wavefront(phase_fit_rad, wavelength_nm)
 
     # Diagnostics
     phase_rms_rad = np.std(phase_rad[inside])
@@ -143,10 +144,10 @@ def fit_zernike(
     diagnostics = {
         "matrix_rank": int(rank),
         "condition_number": float(np.linalg.cond(A)),
-        "phase_rms_nm": float(phase_rms_rad * rad_to_nm),
-        "fit_rms_nm": float(fit_rms_rad * rad_to_nm),
-        "residual_rms_nm": float(res_rms_rad * rad_to_nm),
-        "residual_std_nm": float(res_std_rad * rad_to_nm),
+        "phase_rms_nm": float(phase_to_wavefront(phase_rms_rad, wavelength_nm)),
+        "fit_rms_nm": float(phase_to_wavefront(fit_rms_rad, wavelength_nm)),
+        "residual_rms_nm": float(phase_to_wavefront(res_rms_rad, wavelength_nm)),
+        "residual_std_nm": float(phase_to_wavefront(res_std_rad, wavelength_nm)),
     }
 
     return coeffs_nm, phase_fit_nm, diagnostics
@@ -325,8 +326,7 @@ def project_orthogonal_to_standard(
         this reprojection is on this mask (large on a heavily obstructed
         pupil, where the standard basis is far from orthogonal — see §10).
     """
-    rad_to_nm = wavelength * 1e9 / (2.0 * np.pi)
-    coeffs_rad = coeffs_orthogonal_nm / rad_to_nm
+    coeffs_rad = wavefront_to_phase(coeffs_orthogonal_nm, wavelength * 1e9)
     phase_rad = np.tensordot(coeffs_rad, orthogonal_basis, axes=(0, 0)) * mask
 
     zern_cfg = ZernikeConfig(

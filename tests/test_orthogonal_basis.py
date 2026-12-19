@@ -70,3 +70,21 @@ def test_optimization_recovers_truth_expressed_in_the_orthogonalized_basis():
     assert coeffs_nm[3] == pytest.approx(55.0, abs=1.0)  # Noll j=4 -> index 3
     assert coeffs_nm[4] == pytest.approx(27.5, abs=1.0)  # Noll j=5 -> index 4
     assert diagnostics["cost"] < 1e-6
+
+
+def test_gram_schmidt_masque_anti_crenele_reconstruction_exacte():
+    """Bras d'araignée anti-crénelés : les modes restent des combinaisons
+    exactes des polynômes de Noll, la matrice de passage relie les deux
+    jeux de coefficients."""
+    mask = PupilGenerator(NPIX).with_spiders(obscuration=0.3, n_spiders=4, width=0.03)
+    assert np.any((mask > 0) & (mask < 1))
+    gs = ZernikeGramSchmidt(mask, j_max=ORDER)
+    assert gs.orthogonality_error < 1e-12
+    noll = np.zeros(ORDER)
+    noll[[3, 7]] = [0.1, 0.05]
+    wavefront = np.tensordot(noll, build_zernike_basis(npix=NPIX, nterms=ORDER), axes=(0, 0))
+    coeffs = gs.decompose(wavefront)
+    inside = mask > 0
+    np.testing.assert_allclose(gs.reconstruct(coeffs)[inside], wavefront[inside], atol=1e-12)
+    ortho = np.array([coeffs[j] for j in sorted(coeffs)])
+    np.testing.assert_allclose(gs.passage_matrix @ noll, ortho, atol=1e-12)

@@ -17,6 +17,7 @@ from typing import Optional
 
 import numpy as np
 from eoqual.core.optics.pupil import phase_from_coefficients, polar_grid, psf_from_phase, zernike_basis
+from eoqual.core.optics.wavefront import wavefront_to_phase
 from numpy.typing import NDArray
 
 __all__ = ["build_zernike_basis", "phase_from_coefficients", "wfe_map_to_phase", "psf_from_phase"]
@@ -109,5 +110,4 @@ def wfe_map_to_phase(
         raise ValueError(
             f"wfe_nm shape {wfe_nm.shape} != mask shape {mask.shape}"
         )
-    rad_per_nm = (2.0 * np.pi) / (wavelength * 1e9)
-    return wfe_nm * rad_per_nm * mask
+    return wavefront_to_phase(wfe_nm, wavelength * 1e9) * mask

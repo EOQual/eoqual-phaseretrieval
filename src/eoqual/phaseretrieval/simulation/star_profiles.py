@@ -24,7 +24,7 @@ from typing import Dict, Literal, Tuple
 import numpy as np
 from numpy.typing import NDArray
 
-from eoqual.core.optics.psf import integrated_profile
+from eoqual.core.optics.psf import airy_radius_px, integrated_profile
 
 ProfileType = Literal["gaussian", "moffat", "airy"]
 
@@ -119,11 +119,10 @@ def airy_radius_from_wavelength(
     -------
     float
         Rayon du premier zéro d'Airy, en pixels détecteur
-        (``1.22 * lambda / D * focale / pixel_pitch``).
+        (``1.2197 * lambda / D * focale / pixel_pitch``), calculé par
+        :func:`eoqual.core.optics.psf.airy_radius_px`.
     """
-    theta_airy = 1.22 * (wavelength_nm * 1e-9) / diameter_m
-    pixel_scale = (pixel_pitch_um * 1e-6) / focal_length_m
-    return theta_airy / pixel_scale
+    return airy_radius_px(wavelength_nm * 1e-9, diameter_m, focal_length_m, pixel_pitch_um * 1e-6)
 
 
 def psf_from_pupil_field_wavelength_scaled(
@@ -144,7 +143,8 @@ def psf_from_pupil_field_wavelength_scaled(
         Complex pupil field ``mask * exp(i * phase_rad)`` on an
         ``(n_ref, n_ref)`` grid, with ``phase_rad`` already computed for
         the *actual* band wavelength (e.g.
-        ``optics.phase_from_coefficients(coeffs_nm / rad_to_nm_band, ...)``).
+        ``optics.phase_from_coefficients(wavefront_to_phase(coeffs_nm, band_nm), ...)``,
+        avec :func:`eoqual.core.optics.wavefront.wavefront_to_phase`).
         The illuminated pupil (mask) footprint, in pixels, must be the
         *same* across bands (same physical aperture ``D``).
     wavelength_ratio : float

@@ -34,11 +34,17 @@ towards or away from the optics) depends on the sign conventions of the
 instrument: check it once on a known case (simulation or a measured
 through-focus series), because a diversity of the wrong sign biases the
 even modes of the fit.
+
+The formulas themselves are those of :mod:`eoqual.core.optics.wavefront`;
+this module adds the units of the configurations (metres, waves) and
+:func:`resolve_defocus`.
 """
 from __future__ import annotations
 
 import math
 from typing import Optional
+
+from eoqual.core.optics import wavefront as core_wavefront
 
 __all__ = [
     "DEFAULT_DEFOCUS",
@@ -48,8 +54,6 @@ __all__ = [
     "defocus_to_focal_shift",
     "resolve_defocus",
 ]
-
-_SQRT3 = math.sqrt(3.0)
 
 #: Default diversity of the configurations, ``a₄`` [m RMS]: λ/2 RMS at
 #: 550 nm, ≈ 1.73 waves PV (within the usual 0.5 to 2 waves PV).
@@ -70,14 +74,14 @@ def pv_waves_to_defocus(pv_waves: float, wavelength: float) -> float:
     """
     if wavelength <= 0:
         raise ValueError(f"wavelength must be > 0, got {wavelength}")
-    return float(pv_waves) * wavelength / (2.0 * _SQRT3)
+    return float(core_wavefront.pv_to_defocus(float(pv_waves) * wavelength))
 
 
 def defocus_to_pv_waves(defocus: float, wavelength: float) -> float:
     """Inverse of :func:`pv_waves_to_defocus`: PV [waves] of a defocus ``a₄`` [m RMS]."""
     if wavelength <= 0:
         raise ValueError(f"wavelength must be > 0, got {wavelength}")
-    return 2.0 * _SQRT3 * float(defocus) / wavelength
+    return float(core_wavefront.defocus_to_pv(defocus)) / wavelength
 
 
 def focal_shift_to_defocus(focal_shift: float, f_number: float) -> float:
@@ -99,14 +103,14 @@ def focal_shift_to_defocus(focal_shift: float, f_number: float) -> float:
     """
     if f_number <= 0:
         raise ValueError(f"f_number must be > 0, got {f_number}")
-    return float(focal_shift) / (16.0 * _SQRT3 * f_number**2)
+    return float(core_wavefront.focal_shift_to_defocus(focal_shift, f_number))
 
 
 def defocus_to_focal_shift(defocus: float, f_number: float) -> float:
     """Inverse of :func:`focal_shift_to_defocus`: ``Δz`` [m] of a defocus ``a₄`` [m RMS]."""
     if f_number <= 0:
         raise ValueError(f"f_number must be > 0, got {f_number}")
-    return 16.0 * _SQRT3 * f_number**2 * float(defocus)
+    return float(core_wavefront.defocus_to_focal_shift(defocus, f_number))
 
 
 def resolve_defocus(

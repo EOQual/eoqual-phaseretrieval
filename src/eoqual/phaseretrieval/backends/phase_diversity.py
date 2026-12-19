@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 
 import numpy as np
+from eoqual.core.optics.wavefront import phase_to_wavefront, wavefront_to_phase
 from numpy.typing import NDArray
 from scipy.optimize import least_squares
 
@@ -246,8 +247,7 @@ def diversity_phase(
     NDArray
         Diversity phase map ``2π a₄ / λ · Z₄`` [rad].
     """
-    rad_per_m = (2 * np.pi) / wavelength
-    return defocus * rad_per_m * basis[3]
+    return wavefront_to_phase(defocus, wavelength) * basis[3]
 
 
 def residuals(
@@ -380,8 +380,7 @@ def fit_phase_diversity(
     coeffs_rad = np.zeros(cfg.zernike_order)
     coeffs_rad[3:] = result.x
 
-    rad_to_nm = cfg.wavelength * 1e9 / (2 * np.pi)
-    coeffs_nm = coeffs_rad * rad_to_nm
+    coeffs_nm = phase_to_wavefront(coeffs_rad, cfg.wavelength * 1e9)
 
     phase = phase_from_coefficients(coeffs_rad, basis, mask)
     if cfg.known_ho_wfe_nm is not None:

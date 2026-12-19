@@ -1,5 +1,32 @@
 # Change Log
 
+## Non publié
+
+- eoqual-core épinglé sur v0.7.0. Les formules partagées viennent
+  désormais de core :
+  - conversions rad ↔ nm (`eoqual.core.optics.wavefront`), dans les
+    méthodes, les simulateurs, les a priori et le pipeline ;
+  - `defocus` : les conversions PV et `focal_shift` délèguent à
+    `eoqual.core.optics.wavefront` (mêmes valeurs) ;
+  - `diagnostics.wfe_rms_from_strehl` et `diagnostics.compute_mtf`
+    délèguent à core (mêmes valeurs) ;
+  - `ZernikeGramSchmidt` délègue le calcul à
+    `eoqual.core.optics.pupil.orthonormalize` et expose la matrice de
+    passage vers la base de Noll (`passage_matrix`).
+- Changement de comportement, `ZernikeGramSchmidt` sur un masque
+  anti-crénelé (bras d'araignée de `PupilGenerator.with_spiders`) : les
+  modes ne sont plus multipliés par la transmission du masque, qui sert
+  seulement de poids dans le produit scalaire. Ils restent ainsi des
+  combinaisons exactes des polynômes de Noll : la reconstruction d'un
+  front d'onde de la base est exacte (résidu 1e-16 au lieu de 1e-3 sur
+  les pixels pleins), et les coefficients de décomposition changent de
+  quelques 1e-3 en relatif. Masque binaire : modes identiques à 2e-15
+  près. Le seuil de dépendance linéaire devient relatif (1e-10 de la
+  norme du mode) au lieu d'absolu (1e-12).
+- `simulation.star_profiles.airy_radius_from_wavelength` délègue à
+  `eoqual.core.optics.psf.airy_radius_px` : facteur 1,2197 (premier zéro
+  exact) au lieu de 1,22, soit un rayon plus petit de 0,03 %.
+
 ## 0.5.0 (2026-12-19)
 
 - eoqual-core épinglé sur v0.6.0 (modules rangés en sous-paquets) :

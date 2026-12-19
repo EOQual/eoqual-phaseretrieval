@@ -42,8 +42,9 @@ où, pour l'image $k$ (diversité $Z_4=\alpha_k$) :
 **Ce qui change concrètement pour passer du monochromatique actuel à ce
 terme $\text{OTF}_{\text{poly}}$.** Le modèle actuel (`optics.psf_from_phase`)
 suppose une seule longueur d'onde $\lambda_0$ pour tout le calcul : les
-coefficients de Zernike sont convertis une fois en radians via
-`rad_to_nm = wavelength * 1e9 / (2π)`, puis une seule FFT donne la PSF.
+coefficients de Zernike sont convertis une fois en radians,
+$\varphi = 2\pi W / \lambda_0$ (`eoqual.core.optics.wavefront.wavefront_to_phase`),
+puis une seule FFT donne la PSF.
 L'intégration polychromatique demanderait, à chaque évaluation du modèle
 direct (donc à *chaque itération du solveur* pour `"optimization"`/
 `"phase_diversity"`) :

@@ -36,6 +36,7 @@ from __future__ import annotations
 from typing import Dict, Tuple
 
 import numpy as np
+from eoqual.core.optics.wavefront import wavefront_to_phase
 from numpy.typing import NDArray
 
 
@@ -100,7 +101,7 @@ def build_prior_penalty(
         écart-type n'est pas strictement positif.
     """
     _validate_indices(priors_nm, active_noll, param_name="zernike_priors")
-    rad_to_nm = wavelength * 1e9 / (2 * np.pi)
+    wavelength_nm = wavelength * 1e9
 
     mean_rad = np.zeros(active_noll.size, dtype=np.float64)
     weight = np.zeros(active_noll.size, dtype=np.float64)
@@ -114,8 +115,8 @@ def build_prior_penalty(
                 f"zernike_priors[{int(noll)}] : écart-type {sigma_nm} nm "
                 "doit être strictement positif."
             )
-        mean_rad[pos] = mean_nm / rad_to_nm
-        weight[pos] = rad_to_nm / sigma_nm
+        mean_rad[pos] = wavefront_to_phase(mean_nm, wavelength_nm)
+        weight[pos] = 1.0 / wavefront_to_phase(sigma_nm, wavelength_nm)
 
     return mean_rad, weight
 
@@ -155,7 +156,7 @@ def build_prior_bounds(
         ``borne basse >= borne haute``.
     """
     _validate_indices(bounds_nm, active_noll, param_name="zernike_bounds")
-    rad_to_nm = wavelength * 1e9 / (2 * np.pi)
+    wavelength_nm = wavelength * 1e9
 
     lower_rad = np.full(active_noll.size, -np.inf, dtype=np.float64)
     upper_rad = np.full(active_noll.size, np.inf, dtype=np.float64)
@@ -169,8 +170,8 @@ def build_prior_bounds(
                 f"zernike_bounds[{int(noll)}] : borne basse {low_nm} nm >= "
                 f"borne haute {high_nm} nm."
             )
-        lower_rad[pos] = low_nm / rad_to_nm
-        upper_rad[pos] = high_nm / rad_to_nm
+        lower_rad[pos] = wavefront_to_phase(low_nm, wavelength_nm)
+        upper_rad[pos] = wavefront_to_phase(high_nm, wavelength_nm)
 
     return lower_rad, upper_rad
 
