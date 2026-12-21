@@ -1,6 +1,6 @@
 # Change Log
 
-## Non publié
+## 0.7.0 (2026-12-21)
 
 - `OpticalConfig.initial_nm` (méthode `"optimization"`) : point de départ
   de l'ajustement, `{Noll: nm}`. Le départ nul est un point-selle pour les
