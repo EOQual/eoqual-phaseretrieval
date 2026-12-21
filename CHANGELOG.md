@@ -2,6 +2,10 @@
 
 ## Non publié
 
+- `OpticalConfig.initial_nm` (méthode `"optimization"`) : point de départ
+  de l'ajustement, `{Noll: nm}`. Le départ nul est un point-selle pour les
+  modes pairs sur une pupille centrosymétrique ; un départ non nul sur Z4
+  y remédie et choisit la branche de signe (`implementation.md` §6.3).
 - eoqual-core épinglé sur v0.8.0.
 - `PupilGenerator` délègue la génération de tous ses masques à
   `eoqual.core.optics.pupil.pupil_mask` (générateur unique d'EOQual).

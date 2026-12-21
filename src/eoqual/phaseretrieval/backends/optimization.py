@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 
 import numpy as np
-from eoqual.core.optics.wavefront import phase_to_wavefront
+from eoqual.core.optics.wavefront import phase_to_wavefront, wavefront_to_phase
 from numpy.typing import NDArray
 from scipy.optimize import least_squares
 
@@ -114,6 +114,19 @@ class OpticalConfig:
         contribution were absent from the pupil altogether — the point is
         to stop it from silently biasing those low-order coefficients.
         ``None`` (default) disables it, reproducing the original model.
+    initial_nm : dict, optional
+        Starting point of the fit, as ``{noll_index: wfe_nm}`` — modes not
+        listed start at zero; values outside ``zernike_bounds`` are moved
+        just inside. Starting every mode at zero is a **saddle point** for
+        the even-azimuthal modes (defocus, astigmatism, spherical…) on a
+        centrosymmetric pupil: the PSF depends on them only to second
+        order around ``φ = 0``, so the solver can stall there when the
+        aberration is dominated by those modes. A non-zero start on one
+        even mode (e.g. ``{4: 50.0}``, the expected sign of the defocus)
+        breaks the symmetry and also selects the ``sign_prior`` branch
+        (§3.7 of ``docs/technique/principes.md``). ``None`` (default): all
+        zero, as before. Raises ``ValueError`` if a key is not among the
+        fitted modes.
     """
     wavelength: float = 550e-9
     zernike_order: int = 36
@@ -127,6 +140,7 @@ class OpticalConfig:
     orthogonal_basis: bool = False
     aperture_px: Optional[int] = None
     known_ho_wfe_nm: Optional[NDArray[np.float64]] = None
+    initial_nm: Optional[Dict[int, float]] = None
 
 
 def _core_weight(shape: Tuple[int, int], radius: float) -> NDArray[np.float64]:
@@ -268,6 +282,15 @@ def fit_zernike_from_psf(
         cfg.zernike_bounds or {}, active + 1, cfg.wavelength,
     )
     x0 = feasible_start(lower_rad, upper_rad)
+    if cfg.initial_nm:
+        for noll, value_nm in cfg.initial_nm.items():
+            pos = np.flatnonzero(active + 1 == int(noll))
+            if pos.size == 0:
+                raise ValueError(f"initial_nm : le mode {noll} n'est pas ajusté (modes {active[0] + 1}…"
+                                 f"{active[-1] + 1}).")
+            x0[pos[0]] = wavefront_to_phase(float(value_nm), cfg.wavelength * 1e9)
+        span = np.where(np.isfinite(upper_rad - lower_rad), upper_rad - lower_rad, 1.0)
+        x0 = np.clip(x0, lower_rad + 1e-6 * span, upper_rad - 1e-6 * span)
 
     def objective(x: NDArray[np.float64]) -> NDArray[np.float64]:
         coeffs = np.zeros(cfg.zernike_order)

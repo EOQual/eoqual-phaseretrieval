@@ -195,3 +195,42 @@ def test_phase_diversity_accepts_priors_and_bounds():
 
     assert coeffs[5] == pytest.approx(20.0, abs=5.0)
     assert 0.0 - 1e-6 <= coeffs[3] <= 400.0 + 1e-6
+
+
+# ---------------------------------------------------------------------------
+# Point de départ (`initial_nm`) : sortir du point-selle des modes pairs.
+# ---------------------------------------------------------------------------
+
+def test_initial_nm_reaches_the_truth_for_an_even_mode_aberration():
+    """
+    Aberration faite de modes pairs seuls : autour de φ = 0, la PSF n'en
+    dépend qu'au second ordre (point-selle). Un départ non nul sur Z4
+    (signe attendu de la défocalisation) mène à la vérité, branche de
+    signe comprise.
+    """
+    order = 12
+    truth_nm = {4: 86.6, 5: 0.7, 6: 28.6, 11: -16.8, 12: 4.3}
+    sim = simulate_psf_from_zernike(truth_nm, wavelength=WAVELENGTH, npix=NPIX, zernike_order=order)
+    coeffs, diag = fit_zernike_from_psf(
+        sim["psf"], sim["mask"],
+        OpticalConfig(wavelength=WAVELENGTH, zernike_order=order, verbose=False, initial_nm={4: 40.0}),
+    )
+    for noll in range(4, order + 1):
+        assert coeffs[noll - 1] == pytest.approx(truth_nm.get(noll, 0.0), abs=0.5)
+    assert diag["cost"] < 1e-12
+
+
+def test_initial_nm_is_clipped_into_bounds_and_validated():
+    order = 12
+    sim = simulate_psf_from_zernike({4: 60.0}, wavelength=WAVELENGTH, npix=NPIX, zernike_order=order)
+    coeffs, _ = fit_zernike_from_psf(
+        sim["psf"], sim["mask"],
+        OpticalConfig(wavelength=WAVELENGTH, zernike_order=order, verbose=False,
+                      zernike_bounds={4: (0.0, 200.0)}, initial_nm={4: 500.0}),
+    )
+    assert coeffs[3] == pytest.approx(60.0, abs=0.5)
+    with pytest.raises(ValueError):
+        fit_zernike_from_psf(
+            sim["psf"], sim["mask"],
+            OpticalConfig(wavelength=WAVELENGTH, zernike_order=order, verbose=False, initial_nm={2: 10.0}),
+        )

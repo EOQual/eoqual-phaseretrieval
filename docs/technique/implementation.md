@@ -118,6 +118,19 @@ l'ambiguïté de signe des modes pairs pour `"gerchberg_saxton"` et
 `"optimization"` (voir [§3.7](principes.md#37-lever-lambiguïté-de-signe-par-un-a-priori) pour la théorie et ses limites) ; ignoré (avec
 avertissement) pour `"phase_diversity"`, déjà non ambiguë.
 
+`initial_nm` (méthode `"optimization"`, `OpticalConfig`, `{Noll: nm}`)
+fixe le point de départ de l'ajustement, nul par défaut. Sur une pupille
+centrosymétrique, le départ nul est un **point-selle** pour les modes de
+fréquence azimutale paire (défocus, astigmatisme, sphérique…) : la PSF
+n'en dépend qu'au second ordre autour de $\phi = 0$, et le solveur peut y
+rester quand l'aberration est dominée par ces modes. Sur dix aberrations
+tirées au hasard, faites de modes pairs seuls (Z4 dans [30, 90] nm, Z5,
+Z6, Z11, Z12 jusqu'à ±30 nm, λ = 550 nm, 128 × 128, ordre 12), le départ
+nul converge exactement dans 8 cas et reste bloqué dans 2 (coût 10⁻³ à
+10⁻², erreur jusqu'à 170 nm) ; `initial_nm={4: 40.0}` converge dans les 10
+cas. Un départ non nul sur un mode pair choisit aussi la branche de signe
+([§3.7](principes.md#37-lever-lambiguïté-de-signe-par-un-a-priori)).
+
 `roi_radius` (diversité de phase uniquement) restreint le résidu de
 `least_squares` à une fenêtre carrée centrée de demi-largeur `roi_radius`
 px — avec la valeur par défaut (32) sur nos images 256×256

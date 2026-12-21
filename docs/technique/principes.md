@@ -289,8 +289,9 @@ $j=4\dots15$, coefficients aléatoires, masque `examples/data/mask_simu.tiff`,
 Le correctif lève exactement l'ambiguïté théorique quand le solveur a
 convergé vers l'une des deux branches exactes (coût quasi nul — à vérifier
 via `diagnostics["cost"]`) ; il ne corrige pas une non‑convergence générique
-(minimum local sans lien avec l'ambiguïté — un simple redémarrage
-multi‑départ suffit à y remédier pour `"optimization"`, cf. [§6.3](implementation.md#63-détail-par-méthode)). Pour
+(minimum local sans lien avec l'ambiguïté — pour `"optimization"`, un
+départ non nul sur un mode pair, `OpticalConfig(initial_nm={4: …})`, ou un
+redémarrage multi‑départ y remédie, cf. [§6.3](implementation.md#63-détail-par-méthode)). Pour
 Gerchberg‑Saxton, la correction reste **peu fiable** : l'algorithme ne
 converge presque jamais exactement vers l'une des deux branches théoriques,
 si bien que le signe du mode de référence ($Z_4$) utilisé pour décider du
