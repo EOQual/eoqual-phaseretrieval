@@ -1,6 +1,6 @@
 # Change Log
 
-## Non publié
+## 0.9.0 (2026-12-22)
 
 - **Diversité de phase avec modèle d'instrument** (`modele-systeme.md`
   §11.4) : `PhaseDiversityConfig` reçoit les réglages d'`OpticalConfig`
