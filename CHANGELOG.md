@@ -1,6 +1,6 @@
 # Change Log
 
-## Non publié
+## 0.8.0 (2026-12-22)
 
 - **Modèle d'instrument** de la méthode `"optimization"`
   (`modele-systeme.md` §11.4) : `OpticalConfig.detector_oversample`,
