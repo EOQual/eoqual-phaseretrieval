@@ -23,7 +23,7 @@ Par défaut, le modèle direct est celui de la diffraction seule, sur une
 PSF suréchantillonnée. Une PSF qui contient aussi l'intégration sur le
 pixel, le jitter ou le filé, et qui est donnée sur la grille du détecteur
 (cas d'une PSF estimée sur des scènes), passe par le **modèle
-d'instrument** de la méthode `"optimization"`
+d'instrument** des méthodes `"optimization"` et `"phase_diversity"`
 ([§11.4](modele-systeme.md#114-modèle-dinstrument-de-lajustement-direct)) : diffraction sur une grille fine, flou hors optique fixé ou
 ajusté, intégration sur le pixel et décimation, repliement compris, y
 compris à Q ≈ 1. Ajustée avec le modèle de diffraction seule, une telle
@@ -105,7 +105,9 @@ des trois méthodes ne fait partie de ce dépôt.
      défocus) → idem + `sign_prior=(4, +1.0)` ([§3.7](principes.md#37-lever-lambiguïté-de-signe-par-un-a-priori) ; fiable avec
      `"optimization"`, pas avec `"gerchberg_saxton"`).
    - Deux PSF (focus + défocus connu) → `"phase_diversity"`, seule méthode
-     qui lève l'ambiguïté de signe sans a priori.
+     qui lève l'ambiguïté de signe sans a priori ; avec le modèle
+     d'instrument, y compris pour des PSF du détecteur à Q ≈ 1
+     ([§11.4](modele-systeme.md#114-modèle-dinstrument-de-lajustement-direct)).
 
 3. **Paramétrer l'algorithme**
    - `zernike_order` : 15–36 selon la précision souhaitée.

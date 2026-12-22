@@ -29,7 +29,8 @@ from numpy.typing import NDArray
 from scipy.optimize import least_squares
 
 from ..defocus import DEFAULT_DEFOCUS, resolve_defocus
-from ..optics import phase_from_coefficients, psf_from_phase, wfe_map_to_phase
+from ..optics import (_instrument_setup, _nonoptical_start, detector_psf, phase_from_coefficients, psf_from_phase,
+                      wfe_map_to_phase)
 from ..zernike_basis_orthogonal import resolve_zernike_basis
 from ..zernike_priors import build_prior_bounds, build_prior_penalty, feasible_start
 
@@ -133,6 +134,27 @@ class PhaseDiversityConfig:
         ``a₄ = Δz / (16√3 N²)`` (paraxial).
     f_number : float, optional
         Working f-number ``N = f / D`` (image space), for ``focal_shift``.
+    detector_oversample : int, default 1
+        **Modèle d'instrument** (§11.4 de ``docs/technique/modele-systeme.md``),
+        comme ``backends.optimization.OpticalConfig.detector_oversample`` :
+        les deux PSF sont sur la grille du détecteur et ``mask`` sur une
+        grille ``detector_oversample`` fois plus fine, d'au moins
+        ``psf.shape[0] * detector_oversample`` pixels de côté ; les deux PSF
+        modèles passent par :func:`eoqual.phaseretrieval.optics.detector_psf`
+        (flou hors optique, intégration sur le pixel, décimation,
+        repliement compris). La diversité lève alors aussi l'ambiguïté de
+        signe d'une PSF sous-échantillonnée (Q ≈ 1). Impair. ``1``
+        (défaut) avec un flou nul : modèle de diffraction seul, comme avant.
+    jitter_px, smear_px, smear_angle, diffusion_px : float, default 0
+        Flou hors optique du modèle d'instrument, commun aux deux PSF
+        [pixels du détecteur ; ``smear_angle`` en radians] : valeurs fixées,
+        ou points de départ des parties de ``fit_nonoptical``.
+    fit_nonoptical : tuple of str, default ()
+        Parties du flou hors optique ajustées avec les coefficients, parmi
+        ``"jitter"``, ``"smear"`` et ``"diffusion"`` (voir ``OpticalConfig``).
+    nonoptical_bounds : dict, optional
+        Bornes ``{nom: (bas, haut)}`` [px] des parties ajustées ; défaut
+        ``(0, 2)``.
 
     Notes
     -----
@@ -158,6 +180,13 @@ class PhaseDiversityConfig:
     defocus_pv_waves: Optional[float] = None
     focal_shift: Optional[float] = None
     f_number: Optional[float] = None
+    detector_oversample: int = 1
+    jitter_px: float = 0.0
+    smear_px: float = 0.0
+    smear_angle: float = 0.0
+    diffusion_px: float = 0.0
+    fit_nonoptical: Tuple[str, ...] = ()
+    nonoptical_bounds: Optional[Dict[str, Tuple[float, float]]] = None
 
     def __post_init__(self) -> None:
         self.defocus = resolve_defocus(
@@ -168,7 +197,7 @@ class PhaseDiversityConfig:
 
 def build_roi_mask(shape: Tuple[int, int], radius: int) -> NDArray[np.bool_]:
     """
-    Crée une région d'intérêt (ROI) carrée centrée.
+    Crée une région d'intérêt (ROI) carrée centrée, limitée à l'image.
 
     Restreindre le résidu des moindres carrés (:func:`residuals`) à cette
     ROI plutôt qu'à l'image entière concentre le coût sur les pixels où se
@@ -194,7 +223,7 @@ def build_roi_mask(shape: Tuple[int, int], radius: int) -> NDArray[np.bool_]:
     cy, cx = ny // 2, nx // 2
 
     roi = np.zeros(shape, dtype=bool)
-    roi[cy - radius:cy + radius, cx - radius:cx + radius] = True
+    roi[max(cy - radius, 0):cy + radius, max(cx - radius, 0):cx + radius] = True
 
     return roi
 
@@ -258,6 +287,7 @@ def residuals(
     mask: NDArray[np.float64],
     roi_mask: NDArray[np.bool_],
     cfg: PhaseDiversityConfig,
+    nonoptical: Optional[Dict[str, float]] = None,
 ) -> NDArray[np.float64]:
     """
     Joint residual vector over the focused and defocused PSF.
@@ -278,7 +308,10 @@ def residuals(
     roi_mask : NDArray
         Region of interest over which the residuals are computed.
     cfg : PhaseDiversityConfig
-        Configuration.
+        Configuration (``detector_oversample`` : modèle d'instrument).
+    nonoptical : dict, optional
+        Flou hors optique du modèle (``jitter``, ``smear``, ``smear_angle``,
+        ``diffusion``) ; défaut : aucun.
 
     Returns
     -------
@@ -292,10 +325,11 @@ def residuals(
     if cfg.known_ho_wfe_nm is not None:
         phase = phase + wfe_map_to_phase(cfg.known_ho_wfe_nm, cfg.wavelength, mask)
 
-    psf_model_focus = psf_from_phase(phase, mask)
+    o, n_det, blur = int(cfg.detector_oversample), psf_focus.shape[0], nonoptical or {}
+    psf_model_focus = detector_psf(psf_from_phase(phase, mask), o, n_det, **blur)
 
     diversity = diversity_phase(basis, cfg.defocus, cfg.wavelength)
-    psf_model_defocus = psf_from_phase(phase + diversity, mask)
+    psf_model_defocus = detector_psf(psf_from_phase(phase + diversity, mask), o, n_det, **blur)
 
     mf, md = psf_model_focus[roi_mask], psf_model_defocus[roi_mask]
     df, dd = psf_focus[roi_mask], psf_defocus[roi_mask]
@@ -324,9 +358,10 @@ def fit_phase_diversity(
     psf_focus : NDArray
         Focused PSF (energy-normalised).
     psf_defocus : NDArray
-        Defocused PSF (energy-normalised).
+        Defocused PSF (energy-normalised), same shape.
     mask : NDArray
-        Binary pupil mask.
+        Pupil mask: same shape as the PSF, or a finer grid with
+        ``detector_oversample`` (instrument model).
     cfg : PhaseDiversityConfig
         Configuration.
 
@@ -336,11 +371,21 @@ def fit_phase_diversity(
         Zernike coefficients (Noll order), in nanometres of WFE.
     diagnostics : dict
         Optimisation diagnostics: final cost, number of function
-        evaluations, solver status message and PSF-domain RMSE (both
-        channels).
+        evaluations, solver status message, PSF-domain RMSE (both
+        channels) and ``nonoptical`` (flou hors optique du modèle : valeurs
+        fixées ou ajustées, px du détecteur).
     """
+    if psf_defocus.shape != psf_focus.shape:
+        raise ValueError(f"Les deux PSF doivent avoir la même taille : {psf_focus.shape}, {psf_defocus.shape}.")
+    o, fixed, free, nb = _instrument_setup(cfg, psf_focus.shape, mask.shape)
+
+    def blur(values) -> Dict[str, float]:
+        out = dict(fixed, smear_angle=cfg.smear_angle)
+        out.update(zip(free, map(float, values)))
+        return out
+
     basis = resolve_zernike_basis(
-        npix=psf_focus.shape[0], nterms=cfg.zernike_order, mask=mask,
+        npix=mask.shape[0], nterms=cfg.zernike_order, mask=mask,
         orthogonalize=cfg.orthogonal_basis, aperture_px=cfg.aperture_px,
     )
     roi_mask = build_roi_mask(psf_focus.shape, cfg.roi_radius)
@@ -360,10 +405,17 @@ def fit_phase_diversity(
     )
     x0 = feasible_start(lower_rad, upper_rad)
 
+    # parties hors optique ajustées : après les coefficients
+    n_z = x0.size
+    if free:
+        x0 = np.concatenate([x0, _nonoptical_start(fixed, free, nb)])
+        lower_rad = np.concatenate([lower_rad, [nb[k][0] for k in free]])
+        upper_rad = np.concatenate([upper_rad, [nb[k][1] for k in free]])
+
     def objective(x: NDArray[np.float64]) -> NDArray[np.float64]:
-        r = residuals(x, psf_focus, psf_defocus, basis, mask, roi_mask, cfg)
+        r = residuals(x[:n_z], psf_focus, psf_defocus, basis, mask, roi_mask, cfg, nonoptical=blur(x[n_z:]))
         if has_priors:
-            r = np.concatenate([r, prior_weight * (x - prior_mean_rad)])
+            r = np.concatenate([r, prior_weight * (x[:n_z] - prior_mean_rad)])
         return r
 
     result = least_squares(
@@ -378,7 +430,8 @@ def fit_phase_diversity(
     )
 
     coeffs_rad = np.zeros(cfg.zernike_order)
-    coeffs_rad[3:] = result.x
+    coeffs_rad[3:] = result.x[:n_z]
+    nonoptical = blur(result.x[n_z:])
 
     coeffs_nm = phase_to_wavefront(coeffs_rad, cfg.wavelength * 1e9)
 
@@ -386,8 +439,9 @@ def fit_phase_diversity(
     if cfg.known_ho_wfe_nm is not None:
         phase = phase + wfe_map_to_phase(cfg.known_ho_wfe_nm, cfg.wavelength, mask)
     diversity = diversity_phase(basis, cfg.defocus, cfg.wavelength)
-    model_focus = psf_from_phase(phase, mask)
-    model_defocus = psf_from_phase(phase + diversity, mask)
+    n_det = psf_focus.shape[0]
+    model_focus = detector_psf(psf_from_phase(phase, mask), o, n_det, **nonoptical)
+    model_defocus = detector_psf(psf_from_phase(phase + diversity, mask), o, n_det, **nonoptical)
 
     diagnostics = {
         "cost": float(result.cost),
@@ -396,6 +450,7 @@ def fit_phase_diversity(
         "message": str(result.message),
         "psf_focus_rmse": float(np.sqrt(np.mean((model_focus - psf_focus) ** 2))),
         "psf_defocus_rmse": float(np.sqrt(np.mean((model_defocus - psf_defocus) ** 2))),
+        "nonoptical": nonoptical,
     }
 
     return coeffs_nm, diagnostics

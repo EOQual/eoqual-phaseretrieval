@@ -1,5 +1,20 @@
 # Change Log
 
+## Non publié
+
+- **Diversité de phase avec modèle d'instrument** (`modele-systeme.md`
+  §11.4) : `PhaseDiversityConfig` reçoit les réglages d'`OpticalConfig`
+  (`detector_oversample`, `jitter_px`, `smear_px`, `smear_angle`,
+  `diffusion_px`, `fit_nonoptical`, `nonoptical_bounds`). Deux PSF du
+  détecteur, la seconde défocalisée d'une quantité connue, sont ajustées
+  conjointement, repliement compris : le signe des modes pairs est levé
+  à Q ≈ 1. `diagnostics["nonoptical"]` donne les valeurs finales. Sans
+  ces options, ajustement inchangé.
+- Diversité de phase : les deux PSF doivent avoir la même taille
+  (`ValueError` sinon) ; une région d'intérêt (`roi_radius`) plus grande
+  que l'image est limitée à l'image au lieu de produire un découpage
+  erroné.
+
 ## 0.8.0 (2026-12-22)
 
 - **Modèle d'instrument** de la méthode `"optimization"`

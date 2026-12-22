@@ -28,6 +28,48 @@ __all__ = ["build_zernike_basis", "phase_from_coefficients", "wfe_map_to_phase",
 NONOPTICAL_PARAMS = ("jitter", "smear", "diffusion")
 
 
+def _instrument_setup(cfg, psf_shape, mask_shape):
+    """
+    Vérifie et lit les réglages du modèle d'instrument d'une configuration
+    (``detector_oversample``, ``jitter_px``, ``smear_px``, ``smear_angle``,
+    ``diffusion_px``, ``fit_nonoptical``, ``nonoptical_bounds``), communs à
+    ``OpticalConfig`` et ``PhaseDiversityConfig``.
+
+    Returns
+    -------
+    (o, fixed, free, bounds)
+        Suréchantillonnage, flou hors optique donné ``{nom: px}``, noms des
+        parties ajustées, bornes ``{nom: (bas, haut)}`` des parties ajustées.
+    """
+    o = int(cfg.detector_oversample)
+    if o < 1 or o % 2 == 0:
+        raise ValueError("detector_oversample doit être un entier impair ≥ 1.")
+    n_det = psf_shape[0]
+    if tuple(psf_shape) != (n_det, n_det) or mask_shape[0] != mask_shape[1] \
+            or (o == 1 and tuple(mask_shape) != tuple(psf_shape)) or mask_shape[0] < n_det * o:
+        raise ValueError(f"PSF carrée, et mask carré d'au moins {n_det * o} pixels de côté (PSF × "
+                         f"detector_oversample ; égal à la PSF si detector_oversample = 1) : {mask_shape} reçu.")
+    fixed = {"jitter": cfg.jitter_px, "smear": cfg.smear_px, "diffusion": cfg.diffusion_px}
+    if any(v < 0 for v in fixed.values()):
+        raise ValueError("jitter_px, smear_px et diffusion_px doivent être positifs ou nuls.")
+    free = tuple(cfg.fit_nonoptical)
+    if any(k not in NONOPTICAL_PARAMS for k in free) or len(set(free)) != len(free):
+        raise ValueError(f"fit_nonoptical : noms distincts parmi {NONOPTICAL_PARAMS}.")
+    bounds = {k: (0.0, 2.0) for k in free}
+    bounds.update(cfg.nonoptical_bounds or {})
+    if any(k not in free for k in bounds):
+        raise ValueError("nonoptical_bounds : seulement des parties de fit_nonoptical.")
+    if any(not 0.0 <= bounds[k][0] < bounds[k][1] for k in free):
+        raise ValueError("nonoptical_bounds : 0 ≤ bas < haut.")
+    return o, fixed, free, bounds
+
+
+def _nonoptical_start(fixed, free, bounds):
+    """Départ des parties ajustées : valeur donnée si dans les bornes, sinon milieu (dérivée nulle en σ = 0)."""
+    return [fixed[k] if bounds[k][0] < fixed[k] < bounds[k][1] else 0.5 * (bounds[k][0] + bounds[k][1])
+            for k in free]
+
+
 def build_zernike_basis(
     npix: int,
     nterms: int,

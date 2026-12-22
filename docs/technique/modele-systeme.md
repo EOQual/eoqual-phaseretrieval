@@ -156,8 +156,9 @@ haut ordre (HO) — seul le premier est implémenté à ce stade :
 
 ### 11.4 Modèle d'instrument de l'ajustement direct
 
-**Implémenté** pour la méthode `"optimization"` (`OpticalConfig`) :
-une PSF donnée sur la grille du détecteur est ajustée par la chaîne
+**Implémenté** pour les méthodes `"optimization"` (`OpticalConfig`) et
+`"phase_diversity"` (`PhaseDiversityConfig`, mêmes réglages) : une PSF
+donnée sur la grille du détecteur est ajustée par la chaîne
 
 1. PSF optique de Fraunhofer sur une grille fine `N × N`, `detector_oversample`
    (`o`, impair) fois plus fine que le détecteur ;
@@ -211,6 +212,35 @@ unique depuis Z4 peut s'arrêter dans un minimum local (erreur jusqu'à
 plusieurs départs, dont des valeurs non nulles sur les autres modes,
 sont recommandés.
 
-**Limites.** Méthode `"optimization"` seulement (pas `"phase_diversity"`
-ni `"gerchberg_saxton"`) ; monochromatique ; bruit non pondéré (résidus
-en amplitude, comme le reste de la méthode).
+**Diversité de phase.** Avec `PhaseDiversityConfig`, les deux PSF
+(focalisée, et défocalisée de `defocus` connu) passent par la même chaîne,
+avec le même flou hors optique. Une PSF seule ne fixe pas le signe des
+modes pairs ; la seconde le fixe, y compris à Q = 1. Mêmes tirages, PSF et
+pupille que ci-dessus, diversité de 0,25 onde sur Z4, gigue ajustée,
+nuisance comprise ; une PSF : 9 départs, comme ci-dessus ; deux PSF : un
+seul départ (coefficients nuls), `loss="linear"`,
+`poisson_weighting=False` ; bruit de photons de Poisson sur chaque PSF
+(nombre de photons par PSF) ; erreur RMS par mode, en onde :
+
+| photons | une PSF, au signe près | une PSF, signe non corrigé | deux PSF | gigue, deux PSF |
+|---|---|---|---|---|
+| sans bruit | 0,0042 | 0,0042 | 0,0025 | 0,025 px |
+| 10⁵ | 0,0043 | 0,0122 (Z4 : 0,067) | 0,0025 | 0,024 px |
+| 10⁴ | 0,0054 | 0,0165 (Z4 : 0,079) | 0,0030 | 0,023 px |
+
+Avec une PSF, le départ sur Z4 positif choisit le bon signe sans bruit
+sur ces tirages (Z4 vrai positif), mais plus avec du bruit : jusqu'à
+0,3 onde d'erreur sur Z4. Avec deux PSF, le signe est toujours le bon et
+l'erreur baisse aussi au signe près (0,0042 → 0,0025 onde sans bruit).
+Sur un capteur d'observation, la seconde PSF peut venir d'un autre point
+du champ, si la défocalisation relative (courbure de champ) est connue et
+le reste du front d'onde commun.
+
+**Limites.** Méthodes `"optimization"` et `"phase_diversity"` (pas
+`"gerchberg_saxton"`) ; monochromatique ; avec `"optimization"`, bruit
+non pondéré (résidus en amplitude, comme le reste de la méthode). Les
+pixels de valeur nulle d'une PSF bruitée rendent la pondération de
+Poisson de `"phase_diversity"` (`poisson_weighting=True`, écart-type
+estimé sur la mesure) inutilisable (5 tirages à 10⁴ photons : 0,058 onde
+d'erreur moyenne, contre 0,0027 sans bruit) : prendre
+`poisson_weighting=False` (résidus en racine carrée).

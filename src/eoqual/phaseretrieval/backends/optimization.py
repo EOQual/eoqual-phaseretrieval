@@ -19,7 +19,8 @@ from eoqual.core.optics.wavefront import phase_to_wavefront, wavefront_to_phase
 from numpy.typing import NDArray
 from scipy.optimize import least_squares
 
-from ..optics import NONOPTICAL_PARAMS, detector_psf, phase_from_coefficients, psf_from_phase, wfe_map_to_phase
+from ..optics import (_instrument_setup, _nonoptical_start, detector_psf, phase_from_coefficients, psf_from_phase,
+                      wfe_map_to_phase)
 from ..zernike_basis_orthogonal import resolve_zernike_basis
 from ..zernike_priors import build_prior_bounds, build_prior_penalty, feasible_start
 
@@ -296,26 +297,8 @@ def fit_zernike_from_psf(
         ``nonoptical`` (flou hors optique du modèle : valeurs fixées ou
         ajustées, px du détecteur).
     """
-    o = int(cfg.detector_oversample)
-    if o < 1 or o % 2 == 0:
-        raise ValueError("detector_oversample doit être un entier impair ≥ 1.")
+    o, fixed, free, nb = _instrument_setup(cfg, psf.shape, mask.shape)
     n_det = psf.shape[0]
-    if psf.shape != (n_det, n_det) or mask.shape[0] != mask.shape[1] or (o == 1 and mask.shape != psf.shape) \
-            or mask.shape[0] < n_det * o:
-        raise ValueError(f"PSF carrée, et mask carré d'au moins {n_det * o} pixels de côté (PSF × "
-                         f"detector_oversample ; égal à la PSF si detector_oversample = 1) : {mask.shape} reçu.")
-    fixed = {"jitter": cfg.jitter_px, "smear": cfg.smear_px, "diffusion": cfg.diffusion_px}
-    if any(v < 0 for v in fixed.values()):
-        raise ValueError("jitter_px, smear_px et diffusion_px doivent être positifs ou nuls.")
-    free = tuple(cfg.fit_nonoptical)
-    if any(k not in NONOPTICAL_PARAMS for k in free) or len(set(free)) != len(free):
-        raise ValueError(f"fit_nonoptical : noms distincts parmi {NONOPTICAL_PARAMS}.")
-    nb = {k: (0.0, 2.0) for k in free}
-    nb.update(cfg.nonoptical_bounds or {})
-    if any(k not in free for k in nb):
-        raise ValueError("nonoptical_bounds : seulement des parties de fit_nonoptical.")
-    if any(not 0.0 <= nb[k][0] < nb[k][1] for k in free):
-        raise ValueError("nonoptical_bounds : 0 ≤ bas < haut.")
 
     def blur(values) -> Dict[str, float]:
         out = dict(fixed, smear_angle=cfg.smear_angle)
@@ -364,12 +347,7 @@ def fit_zernike_from_psf(
     # parties hors optique ajustées : après les coefficients, départ hors de 0 (dérivée nulle en σ = 0)
     n_z = x0.size
     if free:
-        nx0 = []
-        for k in free:
-            lo, hi = nb[k]
-            v = fixed[k]
-            nx0.append(v if lo < v < hi else 0.5 * (lo + hi))
-        x0 = np.concatenate([x0, nx0])
+        x0 = np.concatenate([x0, _nonoptical_start(fixed, free, nb)])
         lower_rad = np.concatenate([lower_rad, [nb[k][0] for k in free]])
         upper_rad = np.concatenate([upper_rad, [nb[k][1] for k in free]])
 

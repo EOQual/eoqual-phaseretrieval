@@ -1,7 +1,8 @@
 """
-Modèle d'instrument de l'ajustement direct : PSF optique sur grille fine,
-flou hors optique, intégration sur le pixel et décimation
-(``optics.detector_psf``, ``OpticalConfig.detector_oversample``).
+Modèle d'instrument de l'ajustement direct et de la diversité de phase :
+PSF optique sur grille fine, flou hors optique, intégration sur le pixel et
+décimation (``optics.detector_psf``, ``detector_oversample`` d'``OpticalConfig``
+et de ``PhaseDiversityConfig``).
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ import pytest
 from eoqual.core.optics.pupil import pupil_mask
 
 from eoqual.phaseretrieval.backends.optimization import OpticalConfig, fit_zernike_from_psf
+from eoqual.phaseretrieval.backends.phase_diversity import PhaseDiversityConfig, fit_phase_diversity
 from eoqual.phaseretrieval.optics import detector_psf, phase_from_coefficients, psf_from_phase
 from eoqual.phaseretrieval.zernike_basis_orthogonal import resolve_zernike_basis
 
@@ -121,3 +123,51 @@ def test_gigue_fixee_et_validation():
             fit_zernike_from_psf(psf, mask, OpticalConfig(**{**cfg, **bad}))
     with pytest.raises(ValueError):                       # masque trop petit pour le champ du détecteur
         fit_zernike_from_psf(psf, mask[:60, :60], OpticalConfig(**cfg))
+
+
+def test_diversite_de_phase_a_q1_leve_le_signe():
+    """
+    Deux PSF du détecteur à Q = 1, la seconde défocalisée d'une quantité
+    connue, gigue inconnue : la diversité de phase avec modèle d'instrument
+    retrouve les coefficients **avec leur signe** (défocalisation tirée des
+    deux signes), en un seul départ.
+    """
+    rng = np.random.default_rng(SEED)
+    mask, basis = _setup()
+    truth = np.zeros(ORDER)
+    truth[3] = rng.choice([-1.0, 1.0]) * rng.uniform(30.0, 150.0)
+    truth[4:] = rng.uniform(-20.0, 20.0, ORDER - 4)
+    jitter = rng.uniform(0.15, 0.6)
+    div = 250.0                                           # nm RMS de Z4, soit 0,25 onde
+    focus = _detector(truth, mask, basis, jitter=jitter)
+    shifted = truth.copy()
+    shifted[3] += div
+    defocus = _detector(shifted, mask, basis, jitter=jitter)
+    coeffs, diag = fit_phase_diversity(focus, defocus, mask, PhaseDiversityConfig(
+        wavelength=WAVELENGTH, zernike_order=ORDER, defocus=div * 1e-9, loss="linear", poisson_weighting=False,
+        verbose=False, aperture_px=D_PUPIL, detector_oversample=OVERSAMPLE, fit_nonoptical=("jitter",)))
+    # sans bruit et modèle exact : écart mesuré < 0,01 nm sur 30 graines ; tolérance des autres tests
+    np.testing.assert_allclose(coeffs[3:], truth[3:], atol=0.5)
+    assert diag["nonoptical"]["jitter"] == pytest.approx(jitter, abs=1e-3)
+    assert diag["psf_focus_rmse"] < 1e-6 and diag["psf_defocus_rmse"] < 1e-6
+
+
+def test_diversite_de_phase_sans_modele_d_instrument_inchangee_et_validation():
+    """``detector_oversample = 1`` sans flou : modèle de diffraction seule sur la grille de la PSF."""
+    mask1 = pupil_mask((64, 64), 16, center=(32, 32), obscuration=0.3)
+    basis1 = resolve_zernike_basis(npix=64, nterms=ORDER, mask=mask1, aperture_px=32)
+    truth = np.zeros(ORDER)
+    truth[3], truth[6] = 60.0, 25.0
+    div = 250.0
+    make = lambda c: psf_from_phase(phase_from_coefficients(c * 2 * np.pi / (WAVELENGTH * 1e9), basis1, mask1), mask1)
+    shifted = truth.copy()
+    shifted[3] += div
+    cfg = dict(wavelength=WAVELENGTH, zernike_order=ORDER, defocus=div * 1e-9, loss="linear", poisson_weighting=False,
+               verbose=False, aperture_px=32, roi_radius=16)
+    coeffs, diag = fit_phase_diversity(make(truth), make(shifted), mask1, PhaseDiversityConfig(**cfg))
+    np.testing.assert_allclose(coeffs[3:], truth[3:], atol=0.5)
+    assert diag["nonoptical"] == {"jitter": 0.0, "smear": 0.0, "diffusion": 0.0, "smear_angle": 0.0}
+    with pytest.raises(ValueError):                       # PSF de tailles différentes
+        fit_phase_diversity(make(truth), make(shifted)[:63, :63], mask1, PhaseDiversityConfig(**cfg))
+    with pytest.raises(ValueError):                       # masque de la grille fine absent
+        fit_phase_diversity(make(truth), make(shifted), mask1, PhaseDiversityConfig(**cfg, detector_oversample=3))

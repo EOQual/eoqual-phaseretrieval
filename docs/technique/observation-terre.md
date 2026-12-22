@@ -54,7 +54,9 @@ ou agile), et la piste « maximum de vraisemblance / pondération Poisson »
    utilisée opérationnellement dans ce contexte précis (Pléiades [13],
    étude de sensibilité pour les futurs télescopes d'observation de la
    Terre [13, 14]), et c'est la seule des trois qui lève l'ambiguïté de
-   signe de façon fiable — critique ici (§8.1).
+   signe de façon fiable — critique ici (§8.1). Images d'étoile
+   sous-échantillonnées (Q < 2) : avec le modèle d'instrument
+   (`detector_oversample`, [§11.4](modele-systeme.md#114-modèle-dinstrument-de-lajustement-direct)).
 2. **Suivi courant, une seule acquisition disponible, sens du défocus déjà
    connu** (mécanisme de mise au point à position nominale connue) →
    `"optimization"` + `sign_prior=(4, ...)` ([§3.7](principes.md#37-lever-lambiguïté-de-signe-par-un-a-priori)) en secours léger : rapide,
@@ -67,9 +69,10 @@ ou agile), et la piste « maximum de vraisemblance / pondération Poisson »
    → deux voies (§8.1) : la diversité de phase *myope* (objet +
    aberration conjoints, sur le modèle de [9, 15]), non implémentée ; ou
    une PSF estimée sur les scènes (eoqual-deconvolution) passée à
-   `"optimization"`, avec `sign_prior` ou une diversité connue pour le
-   signe, à condition de retirer ou de modéliser les contributions hors
-   optique ([§11](modele-systeme.md#11-vers-un-modèle-système-complet-extensions-futures)) et de disposer d'une PSF suréchantillonnée.
+   `"optimization"` avec `sign_prior`, ou deux PSF de défocalisation
+   relative connue passées à `"phase_diversity"` pour le signe, dans les
+   deux cas avec le modèle d'instrument, qui modélise les contributions
+   hors optique et le repliement ([§11.4](modele-systeme.md#114-modèle-dinstrument-de-lajustement-direct)).
 
 ### 8.3 La piste Poisson / maximum de vraisemblance a‑t‑elle été testée ?
 
