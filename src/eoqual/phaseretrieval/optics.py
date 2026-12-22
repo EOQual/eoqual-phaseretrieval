@@ -16,11 +16,16 @@ from __future__ import annotations
 from typing import Optional
 
 import numpy as np
+from eoqual.core.optics.mtf import nonoptical_otf
 from eoqual.core.optics.pupil import phase_from_coefficients, polar_grid, psf_from_phase, zernike_basis
 from eoqual.core.optics.wavefront import wavefront_to_phase
 from numpy.typing import NDArray
 
-__all__ = ["build_zernike_basis", "phase_from_coefficients", "wfe_map_to_phase", "psf_from_phase"]
+__all__ = ["build_zernike_basis", "phase_from_coefficients", "wfe_map_to_phase", "psf_from_phase", "detector_psf",
+           "NONOPTICAL_PARAMS"]
+
+#: Flou hors optique du modèle d'instrument (:func:`detector_psf`), en pixels du détecteur.
+NONOPTICAL_PARAMS = ("jitter", "smear", "diffusion")
 
 
 def build_zernike_basis(
@@ -111,3 +116,74 @@ def wfe_map_to_phase(
             f"wfe_nm shape {wfe_nm.shape} != mask shape {mask.shape}"
         )
     return wavefront_to_phase(wfe_nm, wavelength * 1e9) * mask
+
+
+
+def detector_psf(
+    fine_psf: NDArray[np.float64],
+    oversample: int = 1,
+    size: Optional[int] = None,
+    *,
+    jitter: float = 0.0,
+    smear: float = 0.0,
+    smear_angle: float = 0.0,
+    diffusion: float = 0.0,
+) -> NDArray[np.float64]:
+    """
+    PSF du détecteur à partir d'une PSF optique sur une grille ``oversample``
+    fois plus fine (modèle d'instrument, §11.4 de ``modele-systeme.md``).
+
+    Chaîne : flou hors optique en Fourier sur toute la grille fine (gigue et
+    diffusion gaussiennes d'écart-type ``jitter`` et ``diffusion``, filé de
+    longueur ``smear`` dans la direction ``smear_angle`` [rad, depuis l'axe
+    des colonnes] ; longueurs en pixels du détecteur ;
+    :func:`eoqual.core.optics.mtf.nonoptical_otf`), valeurs négatives
+    mises à 0, recadrage sur ``size × size`` pixels du détecteur, puis
+    intégration sur le pixel et décimation : somme des blocs ``oversample ×
+    oversample``, le pixel central (``size // 2``) contenant le centre de la
+    PSF fine (``N // 2``). Le repliement des fréquences au-delà de Nyquist
+    est compris.
+
+    La grille fine ``N × N`` peut déborder du champ du détecteur
+    (``N ≥ size · oversample``) : elle fixe l'échantillonnage de la pupille
+    (``N / D`` = ``Q · oversample`` pour une pupille de ``D`` pixels) et
+    évite que les ailes de la PSF se replient sur le champ par périodicité.
+
+    Parameters
+    ----------
+    fine_psf : NDArray
+        PSF optique ``N × N`` centrée en ``N // 2`` (:func:`psf_from_phase`).
+    oversample : int, default 1
+        Échantillons fins par pixel du détecteur et par axe, impair.
+    size : int, optional
+        Côté de la PSF du détecteur ; défaut ``N // oversample``.
+
+    Returns
+    -------
+    NDArray
+        PSF ``size × size``, somme 1. Sans flou, avec ``oversample = 1`` et
+        ``size = N`` : ``fine_psf`` elle-même.
+    """
+    fine_psf = np.asarray(fine_psf, dtype=np.float64)
+    o = int(oversample)
+    if o < 1 or o % 2 == 0:
+        raise ValueError("oversample doit être un entier impair ≥ 1.")
+    big = fine_psf.shape[0]
+    if fine_psf.ndim != 2 or fine_psf.shape[1] != big:
+        raise ValueError("fine_psf doit être carrée.")
+    n = big // o if size is None else int(size)
+    if n < 1 or n * o > big:
+        raise ValueError(f"size · oversample ({n} × {o}) doit tenir dans la grille fine ({big}).")
+    blurred = jitter > 0 or smear > 0 or diffusion > 0
+    if o == 1 and n == big and not blurred:
+        return fine_psf
+    psf = fine_psf
+    if blurred:
+        otf = nonoptical_otf(big, o, jitter_sigma=jitter, smear_length=smear, smear_angle=smear_angle,
+                             diffusion_sigma=diffusion)
+        psf = np.fft.fftshift(np.fft.ifft2(np.fft.fft2(np.fft.ifftshift(psf)) * otf).real)
+        psf = np.clip(psf, 0.0, None)
+    start = big // 2 - ((n // 2) * o + o // 2)          # centre fin au centre du pixel n // 2
+    crop = psf[start : start + n * o, start : start + n * o]
+    det = crop.reshape(n, o, n, o).sum(axis=(1, 3))
+    return det / det.sum()

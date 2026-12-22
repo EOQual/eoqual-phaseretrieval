@@ -1,5 +1,23 @@
 # Change Log
 
+## Non publié
+
+- **Modèle d'instrument** de la méthode `"optimization"`
+  (`modele-systeme.md` §11.4) : `OpticalConfig.detector_oversample`,
+  `jitter_px`, `smear_px`, `smear_angle`, `diffusion_px`,
+  `fit_nonoptical`, `nonoptical_bounds`. Une PSF donnée sur la grille du
+  détecteur est ajustée par diffraction sur grille fine, flou hors
+  optique (fixé ou ajusté), intégration sur le pixel et décimation,
+  repliement compris, y compris à Q ≈ 1 ; `optics.detector_psf`.
+  Le flou hors optique vient d'`eoqual.core.optics.mtf.nonoptical_otf`
+  (même noyau qu'eoqual-deconvolution, PSF identiques à 3e-16 près).
+  `diagnostics["nonoptical"]` donne les valeurs finales. Sans ces
+  options, ajustement inchangé.
+- Masques anti-crénelés : la phase n'est plus pondérée par la
+  transmission des pixels de bord (correction d'eoqual-core
+  `phase_from_coefficients`).
+- eoqual-core épinglé sur v0.9.0 (`nonoptical_otf`).
+
 ## 0.7.0 (2026-12-21)
 
 - `OpticalConfig.initial_nm` (méthode `"optimization"`) : point de départ

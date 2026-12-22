@@ -19,14 +19,15 @@ obtenue, seulement son échantillonnage (`pixel_pitch`, `oversampling`,
 - **simulation** : PSF d'un modèle de conception, ou cas de test
   ([§6.7](implementation.md#67-module-de-simulation-données-à-vérité-connue)).
 
-Le modèle direct est aujourd'hui celui de la diffraction seule
-([§11](modele-systeme.md#11-vers-un-modèle-système-complet-extensions-futures)) : une PSF qui contient aussi l'intégration sur le pixel,
-le jitter ou le filé — ce qui est le cas d'une PSF estimée sur des scènes,
-donnée sur la grille du détecteur — n'est interprétée correctement
-qu'une fois ces contributions retirées, ou modélisées comme le prévoit
-§11.1 ; sinon elles sont attribuées à des aberrations. De même, une PSF
-sous-échantillonnée (Q < 2, cas courant en observation de la Terre) doit
-être suréchantillonnée avant d'entrer dans le modèle.
+Par défaut, le modèle direct est celui de la diffraction seule, sur une
+PSF suréchantillonnée. Une PSF qui contient aussi l'intégration sur le
+pixel, le jitter ou le filé, et qui est donnée sur la grille du détecteur
+(cas d'une PSF estimée sur des scènes), passe par le **modèle
+d'instrument** de la méthode `"optimization"`
+([§11.4](modele-systeme.md#114-modèle-dinstrument-de-lajustement-direct)) : diffraction sur une grille fine, flou hors optique fixé ou
+ajusté, intégration sur le pixel et décimation, repliement compris, y
+compris à Q ≈ 1. Ajustée avec le modèle de diffraction seule, une telle
+PSF verrait ces contributions attribuées à des aberrations.
 
 Pour une source ponctuelle, la PSF est rarement une simple exposition
 brute : elle est le plus souvent **reconstruite à partir d'un burst** de

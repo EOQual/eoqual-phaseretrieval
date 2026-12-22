@@ -2,8 +2,9 @@
 
 ## 11. Vers un modèle système complet (extensions futures)
 
-Le modèle actuellement implémenté ([§4](implementation.md#4-méthodes-retenues-dans-ce-projet), [§6](implementation.md#6-implémentation-technique)) est volontairement simplifié :
-pupille + phase Zernike + FFT, sans détecteur, sans bruit explicite (hors
+Le modèle de base ([§4](implementation.md#4-méthodes-retenues-dans-ce-projet), [§6](implementation.md#6-implémentation-technique)) est volontairement simplifié :
+pupille + phase Zernike + FFT, sans détecteur (sauf le modèle
+d'instrument de la méthode `"optimization"`, §11.4), sans bruit explicite (hors
 pondération Poisson optionnelle de la diversité de phase), sans WFE haut
 ordre au-delà de `zernike_order`, sans filée (jitter) ni intégration
 polychromatique réelle (notre simulateur Bayer, [§6](implementation.md#6-implémentation-technique) du notebook,
@@ -17,8 +18,9 @@ viennent pas d'une source ponctuelle reconstruite sur grille fine
 ([§5.0](guide.md#50-doù-vient-la-psf-dentrée-)) : une PSF estimée sur des scènes est donnée sur la grille du
 détecteur et contient l'intégration sur le pixel, le jitter et le filé ;
 à Q < 2, elle est en outre repliée par l'échantillonnage, ce que le
-produit d'OTF ci-dessous ne représente pas (il faudrait y ajouter la
-décimation, qui replie les fréquences au-delà de Nyquist).
+produit d'OTF ci-dessous ne représente pas : il faut y ajouter la
+décimation, qui replie les fréquences au-delà de Nyquist. C'est ce que
+fait le modèle d'instrument du §11.4.
 
 ### 11.1 Décomposition multiplicative en OTF
 
@@ -151,3 +153,64 @@ haut ordre (HO) — seul le premier est implémenté à ce stade :
   toucher au reste du modèle d'optimisation ([§6.3](implementation.md#63-détail-par-méthode)). Cette approche est
   plus approximative (un effet *moyen*, pas la vraie carte) mais
   s'appliquerait quand la carte exacte ci-dessus n'est pas disponible.
+
+### 11.4 Modèle d'instrument de l'ajustement direct
+
+**Implémenté** pour la méthode `"optimization"` (`OpticalConfig`) :
+une PSF donnée sur la grille du détecteur est ajustée par la chaîne
+
+1. PSF optique de Fraunhofer sur une grille fine `N × N`, `detector_oversample`
+   (`o`, impair) fois plus fine que le détecteur ;
+2. flou hors optique en Fourier, sur toute la grille fine :
+   $\text{OTF}_{\text{jitter}}\cdot\text{OTF}_{\text{diffusion}}\cdot\text{OTF}_{\text{filé}}$
+   (`eoqual.core.optics.mtf.nonoptical_otf`, noyau partagé avec
+   eoqual-deconvolution) ;
+3. valeurs négatives mises à 0, recadrage sur le champ du détecteur
+   (`n × n`, la PSF mesurée), intégration sur le pixel et décimation :
+   somme des blocs `o × o`, le pixel central `n // 2` contenant le
+   centre de la PSF fine. Le repliement est donc compris.
+
+(`optics.detector_psf`.) Le masque est donné sur la grille fine, d'au
+moins `n · o` pixels de côté ; avec une pupille de `D` pixels,
+`N / D = Q · o`. Une grille plus grande que le champ évite que les ailes
+de la PSF se replient sur lui par périodicité et échantillonne mieux la
+pupille.
+
+**Paramètres hors optique.** `jitter_px`, `smear_px` (et `smear_angle`),
+`diffusion_px` [pixels du détecteur] sont fixés, ou ajustés avec les
+coefficients s'ils sont nommés dans `fit_nonoptical`, entre les bornes
+`nonoptical_bounds` (défaut `(0, 2)`). Gigue et diffusion ont la même
+FTO gaussienne : en ajuster une seule (§11.2). Les valeurs finales sont
+dans `diagnostics["nonoptical"]`.
+
+**Accord avec eoqual-deconvolution.** À géométrie égale (même pupille
+anti-crénelée centrée en `N // 2`, `D` pair), la PSF du modèle est celle
+d'`eoqual.deconvolution.psf.optical_psf` à 3e-16 près, avec ou sans
+aberrations et gigue (pupille de 32 à 96 pixels, Q = 1, `o = 3`, PSF
+21 × 21).
+
+**Précision.** PSF du détecteur 21 × 21 à Q = 1, `o = 3`, obturation 0,3,
+calculée par eoqual-deconvolution ; 20 tirages de la loi Z4–Z15 de son
+`InstrumentPSFSampler` (Z4 dans [0 ; 0,25] onde, Z5 à Z15 dans ±0,05,
+nuisance Z16 à Z36 dans ±0,01), gigue tirée dans [0 ; 0,8] px ; Z4 à Z15
+ajustés, pupille de 48 pixels, 9 départs (Z4 à 0,1, 0,05 puis 0,2 onde,
+autres modes tirés, écart-type 0,03 onde), meilleur coût gardé ; erreur
+RMS par mode, au signe des modes pairs près :
+
+| modèle | moyenne sur les modes | pire mode | erreur maximale | gigue |
+|---|---|---|---|---|
+| instrument, gigue ajustée, sans nuisance | < 1e-4 onde | < 1e-4 | < 1e-3 | < 1e-3 px |
+| instrument, gigue ajustée, avec nuisance | 0,0042 onde | 0,0066 (Z4) | 0,018 | 0,019 px |
+| diffraction seule (grille du détecteur, Q = 1) | 0,046 onde | 0,119 (Z6) | 0,205 | non modélisée |
+
+Le modèle de diffraction seule attribue au front d'onde l'intégration sur
+le pixel, la gigue et le repliement. Avec le modèle d'instrument, l'erreur
+restante vient des modes de nuisance absents de l'ajustement. Un départ
+unique depuis Z4 peut s'arrêter dans un minimum local (erreur jusqu'à
+0,05 onde sur ces tirages sans nuisance, avec 3 départs sur Z4 seul) :
+plusieurs départs, dont des valeurs non nulles sur les autres modes,
+sont recommandés.
+
+**Limites.** Méthode `"optimization"` seulement (pas `"phase_diversity"`
+ni `"gerchberg_saxton"`) ; monochromatique ; bruit non pondéré (résidus
+en amplitude, comme le reste de la méthode).

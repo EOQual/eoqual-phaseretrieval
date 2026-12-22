@@ -19,7 +19,7 @@ from eoqual.core.optics.wavefront import phase_to_wavefront, wavefront_to_phase
 from numpy.typing import NDArray
 from scipy.optimize import least_squares
 
-from ..optics import phase_from_coefficients, psf_from_phase, wfe_map_to_phase
+from ..optics import NONOPTICAL_PARAMS, detector_psf, phase_from_coefficients, psf_from_phase, wfe_map_to_phase
 from ..zernike_basis_orthogonal import resolve_zernike_basis
 from ..zernike_priors import build_prior_bounds, build_prior_penalty, feasible_start
 
@@ -127,6 +127,32 @@ class OpticalConfig:
         (§3.7 of ``docs/technique/principes.md``). ``None`` (default): all
         zero, as before. Raises ``ValueError`` if a key is not among the
         fitted modes.
+    detector_oversample : int, default 1
+        **Modèle d'instrument** (§11.4 de ``docs/technique/modele-systeme.md``) :
+        la PSF mesurée est sur la grille du détecteur et ``mask`` sur une
+        grille ``detector_oversample`` fois plus fine, d'au moins
+        ``psf.shape[0] * detector_oversample`` pixels de côté (plus grande,
+        elle évite que les ailes de la PSF se replient sur le champ et
+        échantillonne mieux la pupille). La PSF modèle est calculée
+        sur la grille fine, filtrée par le flou hors optique, intégrée sur
+        le pixel et décimée (:func:`eoqual.phaseretrieval.optics.detector_psf`) :
+        une PSF du détecteur peut être ajustée directement, repliement
+        compris, y compris à Q ≈ 1. Impair. ``1`` (défaut) avec un flou
+        nul : modèle de diffraction seul, comme avant.
+    jitter_px, smear_px, smear_angle, diffusion_px : float, default 0
+        Flou hors optique du modèle d'instrument [pixels du détecteur ;
+        ``smear_angle`` en radians, depuis l'axe des colonnes] : valeurs
+        fixées, ou points de départ des paramètres de ``fit_nonoptical``.
+    fit_nonoptical : tuple of str, default ()
+        Parties du flou hors optique ajustées avec les coefficients, parmi
+        ``"jitter"``, ``"smear"`` et ``"diffusion"`` (longueur du filé ;
+        sa direction reste fixée). Gigue et diffusion ont la même FTO
+        gaussienne : les ajuster ensemble n'a pas de sens (§11.2).
+    nonoptical_bounds : dict, optional
+        Bornes ``{nom: (bas, haut)}`` [px] des parties ajustées ; défaut
+        ``(0, 2)``. Un départ nul est remplacé par le milieu de
+        l'intervalle (la FTO gaussienne dépend de ``σ²`` : dérivée nulle en
+        0).
     """
     wavelength: float = 550e-9
     zernike_order: int = 36
@@ -141,6 +167,13 @@ class OpticalConfig:
     aperture_px: Optional[int] = None
     known_ho_wfe_nm: Optional[NDArray[np.float64]] = None
     initial_nm: Optional[Dict[int, float]] = None
+    detector_oversample: int = 1
+    jitter_px: float = 0.0
+    smear_px: float = 0.0
+    smear_angle: float = 0.0
+    diffusion_px: float = 0.0
+    fit_nonoptical: Tuple[str, ...] = ()
+    nonoptical_bounds: Optional[Dict[str, Tuple[float, float]]] = None
 
 
 def _core_weight(shape: Tuple[int, int], radius: float) -> NDArray[np.float64]:
@@ -174,6 +207,8 @@ def residuals(
     *,
     weight: Optional[NDArray[np.float64]] = None,
     known_phase_rad: Optional[NDArray[np.float64]] = None,
+    oversample: int = 1,
+    nonoptical: Optional[Dict[str, float]] = None,
 ) -> NDArray[np.float64]:
     """
     Least-squares residuals between a simulated and a measured PSF.
@@ -198,6 +233,12 @@ def residuals(
         Known, fixed phase contribution [rad] added to the modelled phase
         before computing the PSF (see ``OpticalConfig.known_ho_wfe_nm``).
         ``None`` (default) adds nothing, reproducing the original model.
+    oversample : int, default 1
+        Modèle d'instrument : ``mask`` est ``oversample`` fois plus fin que
+        ``measured_psf`` (voir ``OpticalConfig.detector_oversample``).
+    nonoptical : dict, optional
+        Flou hors optique ``{"jitter", "smear", "smear_angle", "diffusion"}``
+        [px du détecteur, rad] (:func:`eoqual.phaseretrieval.optics.detector_psf`).
 
     Returns
     -------
@@ -219,7 +260,7 @@ def residuals(
     phase = phase_from_coefficients(coeffs_rad, basis, mask)
     if known_phase_rad is not None:
         phase = phase + known_phase_rad
-    model_psf = psf_from_phase(phase, mask)
+    model_psf = detector_psf(psf_from_phase(phase, mask), oversample, measured_psf.shape[0], **(nonoptical or {}))
 
     residual = np.sqrt(model_psf) - np.sqrt(np.maximum(measured_psf, 0.0))
     if weight is not None:
@@ -251,10 +292,38 @@ def fit_zernike_from_psf(
         Zernike coefficients (Noll order), in nanometres of WFE.
     diagnostics : dict
         Optimisation diagnostics: final cost, number of function
-        evaluations, solver status message and PSF-domain RMSE.
+        evaluations, solver status message, PSF-domain RMSE, and
+        ``nonoptical`` (flou hors optique du modèle : valeurs fixées ou
+        ajustées, px du détecteur).
     """
+    o = int(cfg.detector_oversample)
+    if o < 1 or o % 2 == 0:
+        raise ValueError("detector_oversample doit être un entier impair ≥ 1.")
+    n_det = psf.shape[0]
+    if psf.shape != (n_det, n_det) or mask.shape[0] != mask.shape[1] or (o == 1 and mask.shape != psf.shape) \
+            or mask.shape[0] < n_det * o:
+        raise ValueError(f"PSF carrée, et mask carré d'au moins {n_det * o} pixels de côté (PSF × "
+                         f"detector_oversample ; égal à la PSF si detector_oversample = 1) : {mask.shape} reçu.")
+    fixed = {"jitter": cfg.jitter_px, "smear": cfg.smear_px, "diffusion": cfg.diffusion_px}
+    if any(v < 0 for v in fixed.values()):
+        raise ValueError("jitter_px, smear_px et diffusion_px doivent être positifs ou nuls.")
+    free = tuple(cfg.fit_nonoptical)
+    if any(k not in NONOPTICAL_PARAMS for k in free) or len(set(free)) != len(free):
+        raise ValueError(f"fit_nonoptical : noms distincts parmi {NONOPTICAL_PARAMS}.")
+    nb = {k: (0.0, 2.0) for k in free}
+    nb.update(cfg.nonoptical_bounds or {})
+    if any(k not in free for k in nb):
+        raise ValueError("nonoptical_bounds : seulement des parties de fit_nonoptical.")
+    if any(not 0.0 <= nb[k][0] < nb[k][1] for k in free):
+        raise ValueError("nonoptical_bounds : 0 ≤ bas < haut.")
+
+    def blur(values) -> Dict[str, float]:
+        out = dict(fixed, smear_angle=cfg.smear_angle)
+        out.update(zip(free, map(float, values)))
+        return out
+
     basis = resolve_zernike_basis(
-        npix=psf.shape[0], nterms=cfg.zernike_order, mask=mask,
+        npix=mask.shape[0], nterms=cfg.zernike_order, mask=mask,
         orthogonalize=cfg.orthogonal_basis, aperture_px=cfg.aperture_px,
     )
 
@@ -292,10 +361,24 @@ def fit_zernike_from_psf(
         span = np.where(np.isfinite(upper_rad - lower_rad), upper_rad - lower_rad, 1.0)
         x0 = np.clip(x0, lower_rad + 1e-6 * span, upper_rad - 1e-6 * span)
 
+    # parties hors optique ajustées : après les coefficients, départ hors de 0 (dérivée nulle en σ = 0)
+    n_z = x0.size
+    if free:
+        nx0 = []
+        for k in free:
+            lo, hi = nb[k]
+            v = fixed[k]
+            nx0.append(v if lo < v < hi else 0.5 * (lo + hi))
+        x0 = np.concatenate([x0, nx0])
+        lower_rad = np.concatenate([lower_rad, [nb[k][0] for k in free]])
+        upper_rad = np.concatenate([upper_rad, [nb[k][1] for k in free]])
+
     def objective(x: NDArray[np.float64]) -> NDArray[np.float64]:
         coeffs = np.zeros(cfg.zernike_order)
-        coeffs[active] = x
-        r = residuals(coeffs, psf, basis, mask, weight=weight, known_phase_rad=known_phase_rad)
+        coeffs[active] = x[:n_z]
+        r = residuals(coeffs, psf, basis, mask, weight=weight, known_phase_rad=known_phase_rad,
+                      oversample=o, nonoptical=blur(x[n_z:]))
+        x = x[:n_z]
         if cfg.l2_reg > 0.0:
             # Tikhonov (L2) regularisation embedded as extra pseudo-residuals:
             # sum(r**2) + l2_reg*sum(x**2) == sum(r**2) + sum((sqrt(l2_reg)*x)**2)
@@ -314,14 +397,15 @@ def fit_zernike_from_psf(
     )
 
     coeffs_rad = np.zeros(cfg.zernike_order)
-    coeffs_rad[active] = result.x
+    coeffs_rad[active] = result.x[:n_z]
+    nonoptical = blur(result.x[n_z:])
 
     coeffs_nm = phase_to_wavefront(coeffs_rad, cfg.wavelength * 1e9)
 
     model_phase = phase_from_coefficients(coeffs_rad, basis, mask)
     if known_phase_rad is not None:
         model_phase = model_phase + known_phase_rad
-    model_psf = psf_from_phase(model_phase, mask)
+    model_psf = detector_psf(psf_from_phase(model_phase, mask), o, n_det, **nonoptical)
     psf_rmse = float(np.sqrt(np.mean((model_psf - psf) ** 2)))
 
     diagnostics = {
@@ -330,6 +414,7 @@ def fit_zernike_from_psf(
         "status": int(result.status),
         "message": str(result.message),
         "psf_rmse": psf_rmse,
+        "nonoptical": nonoptical,
     }
 
     return coeffs_nm, diagnostics

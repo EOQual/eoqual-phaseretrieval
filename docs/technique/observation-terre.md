@@ -43,8 +43,8 @@ ou agile), et la piste « maximum de vraisemblance / pondération Poisson »
   dédiées mais pas pour un suivi de focus à partir de l'imagerie
   opérationnelle courante — voir [§6.5](implementation.md#65-étendre-le-code-ajouter-une-4ᵉ-méthode) si cette extension est souhaitée.
   L'autre voie, en deux temps, estime d'abord la PSF sur les scènes puis
-  en tire le front d'onde ici ; elle demande le modèle direct complet du
-  [§11](modele-systeme.md#11-vers-un-modèle-système-complet-extensions-futures), car une telle PSF est donnée sur la grille du détecteur
+  en tire le front d'onde ici ; elle demande le modèle d'instrument du
+  [§11.4](modele-systeme.md#114-modèle-dinstrument-de-lajustement-direct), car une telle PSF est donnée sur la grille du détecteur
   (intégration sur le pixel, jitter, filé, repliement si Q < 2).
 
 ### 8.2 Recommandation
